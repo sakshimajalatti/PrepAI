@@ -1,0 +1,13 @@
+# Phase 9: observability. Everything that WATCHES the app lives in its own
+# namespace, separate from the app itself (proprep). Separate lifecycle, separate
+# permissions, and deleting the monitoring stack can never touch the app.
+#
+#   METRICS  Prometheus  pulls numbers from the API every 15s     (10-prometheus.yaml)
+#   LOGS     Loki        stores log lines, shipped by Alloy        (20-loki.yaml, 21-alloy.yaml)
+#   UI       Grafana     queries both and draws the dashboards    (30-grafana.yaml)
+#
+# Apply:  kubectl apply -f monitoring/   (after ./monitoring/create-secrets.sh)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring

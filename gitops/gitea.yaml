@@ -1,0 +1,100 @@
+# Gitea: a small self-hosted Git server (think "your own GitHub"), running
+# INSIDE the cluster. ArgoCD watches a repository here.
+#
+# WHY: GitOps needs a Git remote that ArgoCD can pull from. Until the project
+# is pushed to GitHub, this keeps everything on your machine. Afterwards,
+# switch the Application to GitHub (application-github.yaml) and delete this.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitops
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gitea-data
+  namespace: gitops
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitea
+  namespace: gitops
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # single SQLite file on a ReadWriteOnce volume
+  selector:
+    matchLabels: { app: gitea }
+  template:
+    metadata:
+      labels: { app: gitea }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000 # the "git" user of the rootless image
+        fsGroup: 1000 # make the volume writable for that user
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: gitea
+          image: gitea/gitea:28.4.0-rootless
+          ports:
+            - name: http
+              containerPort: 3000
+          # Every app.ini setting can be given as GITEA__<section>__<KEY>.
+          env:
+            - { name: GITEA__database__DB_TYPE, value: sqlite3 }
+            - { name: GITEA__security__INSTALL_LOCK, value: "true" } # skip the web installer
+            # ROOT_URL is the repo URL Gitea puts in webhook payloads. ArgoCD only
+            # refreshes Applications whose repoURL MATCHES it, so it must be the
+            # in-cluster address ArgoCD uses (with "localhost" the webhooks were
+            # received but silently matched nothing). Pushing via a port-forward to
+            # localhost:3000 still works; only the links Gitea displays use this name.
+            - { name: GITEA__server__ROOT_URL, value: "http://gitea.gitops.svc.cluster.local:3000/" }
+            - { name: GITEA__server__DISABLE_SSH, value: "true" } # HTTP only
+            - { name: GITEA__service__DISABLE_REGISTRATION, value: "true" } # no sign-ups
+            - { name: GITEA__repository__ENABLE_PUSH_CREATE_USER, value: "true" } # `git push` creates the repo
+            - { name: GITEA__repository__DEFAULT_PUSH_CREATE_PRIVATE, value: "true" } # private: ArgoCD needs a token
+            # Gitea refuses webhooks to private IPs by default (SSRF protection).
+            # ([webhook] ALLOWED_HOST_LIST is deprecated in Gitea 28 -> [security].)
+            # Allow exactly the ArgoCD server inside the cluster.
+            # Gitea 28 also requires the PRIVATE IP range to be allowed, not just the
+            # hostname. 10.96.0.0/12 = the cluster's Service IP range (argocd-server's ClusterIP).
+            - { name: GITEA__security__ALLOWED_HOST_LIST, value: "argocd-server.argocd.svc.cluster.local,10.96.0.0/12" }
+            # argocd-server only speaks HTTPS, with a self-signed certificate inside the
+            # cluster. LOCAL ONLY: in production give ArgoCD a real certificate instead.
+            - { name: GITEA__webhook__SKIP_TLS_VERIFY, value: "true" }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/gitea, subPath: data }
+            - { name: data, mountPath: /etc/gitea, subPath: config } # app.ini (generated secrets must persist)
+          resources:
+            requests: { cpu: 50m, memory: 96Mi }
+            limits: { memory: 384Mi }
+          readinessProbe:
+            httpGet: { path: /api/healthz, port: http }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: gitea-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitea
+  namespace: gitops
+spec:
+  selector: { app: gitea }
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

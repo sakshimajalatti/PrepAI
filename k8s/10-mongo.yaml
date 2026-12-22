@@ -1,0 +1,82 @@
+# MongoDB: PersistentVolumeClaim + Deployment + Service.
+#
+# VOLUMES: a container's filesystem dies with the container. A
+# PersistentVolumeClaim (PVC) asks the cluster for durable storage; minikube's
+# default StorageClass creates a PersistentVolume (PV) on the node's disk. The
+# pod mounts the claim, so data survives restarts, crashes and redeploys.
+#
+# NOTE: production databases usually run as a StatefulSet (stable pod names,
+# one volume per replica, ordered startup) or outside the cluster. One replica
+# with strategy Recreate is the simplest CORRECT setup with these concepts.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongo-data
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+    # Never delete a data volume because it disappeared from git (or the app was deleted).
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce] # mountable by ONE node at a time (like a normal disk)
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongo
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 1
+  # Recreate = stop the old pod BEFORE starting the new one. A RollingUpdate
+  # would start a 2nd mongod on the same volume: two databases writing the
+  # same files = corruption.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: mongo }
+  template:
+    metadata:
+      labels: { app: mongo }
+    spec:
+      containers:
+        - name: mongo
+          image: mongo:7
+          ports:
+            - containerPort: 27017
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          readinessProbe:
+            exec:
+              command: ["mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: mongo-data
+---
+# SERVICE: a stable name + virtual IP in front of pods. Pods come and go (with
+# new IPs each time); the Service finds the current ones by LABEL (selector).
+# Type ClusterIP (the default) = reachable only INSIDE the cluster. A database
+# must never be exposed outside.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  selector: { app: mongo }
+  ports:
+    - port: 27017
+      targetPort: 27017

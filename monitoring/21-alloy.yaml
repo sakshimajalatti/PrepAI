@@ -1,0 +1,169 @@
+# GRAFANA ALLOY: the log SHIPPER. Loki stores logs but doesn't collect them.
+# (Alloy replaced Promtail, which reached end-of-life in 2026.)
+#
+# HOW CONTAINER LOGS WORK: the app just writes JSON lines to stdout (pino). The
+# container runtime (containerd) saves each container's stdout into a file on
+# the NODE:  /var/log/pods/<namespace>_<pod>_<uid>/<container>/0.log
+# (that's what `kubectl logs` reads). Alloy tails those files and pushes the
+# lines to Loki.
+#
+# DAEMONSET = exactly one pod on EVERY node. Logs are files on each node's
+# disk, so every node needs its own collector (one node here, but adding nodes
+# needs no change).
+#
+# NO KUBERNETES API ACCESS NEEDED: namespace/pod/container come straight from
+# the file path, so this pod has no ServiceAccount token at all.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alloy-config
+  namespace: monitoring
+data:
+  config.alloy: |
+    // 1. FIND the log files of the app's pods (only the proprep namespace).
+    local.file_match "pods" {
+      path_targets = [{"__path__" = "/var/log/pods/proprep_*/*/*.log"}]
+      sync_period  = "10s" // pick up new pods (rollouts, HPA) within 10s
+    }
+
+    // 2. LABELS from the path: /var/log/pods/<namespace>_<pod>_<uid>/<container>/0.log
+    discovery.relabel "pods" {
+      targets = local.file_match.pods.targets
+      rule {
+        source_labels = ["__path__"]
+        regex         = "/var/log/pods/([^_]+)_([^_]+)_[^/]+/([^/]+)/.*"
+        target_label  = "namespace"
+        replacement   = "$1"
+      }
+      rule {
+        source_labels = ["__path__"]
+        regex         = "/var/log/pods/([^_]+)_([^_]+)_[^/]+/([^/]+)/.*"
+        target_label  = "pod"
+        replacement   = "$2"
+      }
+      rule {
+        source_labels = ["__path__"]
+        regex         = "/var/log/pods/([^_]+)_([^_]+)_[^/]+/([^/]+)/.*"
+        target_label  = "container" // api, worker, web, mongo, redis...
+        replacement   = "$3"
+      }
+    }
+
+    // 3. TAIL the files (positions are saved in --storage.path, so a restart
+    //    resumes where it stopped instead of re-sending everything).
+    loki.source.file "pods" {
+      targets    = discovery.relabel.pods.output
+      forward_to = [loki.process.pods.receiver]
+    }
+
+    // 4. PARSE each line.
+    loki.process "pods" {
+      // containerd wraps every line as "<time> stdout F <message>": unwrap it
+      // and use the runtime's timestamp.
+      stage.cri {}
+
+      // Our API logs JSON (pino). Pull out the level and the request id.
+      // Non-JSON lines (nginx, mongo) simply skip this stage.
+      stage.json {
+        expressions = { level = "level", req_id = "req.id" }
+      }
+
+      // pino writes numeric levels: 30 = info, 40 = warn, 50 = error...
+      // `with` skips lines that have no level (nginx, rustfs): without it Go
+      // templates print "<no value>", which became a bogus label value.
+      stage.template {
+        source   = "level"
+        template = `{{ with .Value }}{{ if eq . "10" }}trace{{ else if eq . "20" }}debug{{ else if eq . "30" }}info{{ else if eq . "40" }}warn{{ else if eq . "50" }}error{{ else if eq . "60" }}fatal{{ else }}{{ . }}{{ end }}{{ end }}`
+      }
+
+      // LABEL = indexed, used to SELECT streams: {app="api", level="error"}.
+      // Only LOW-CARDINALITY values (a handful of levels). Every distinct label
+      // combination is a separate stream in Loki.
+      stage.labels {
+        values = { level = "" }
+      }
+
+      // The request id is unique per request: as a LABEL it would create one
+      // stream per request and wreck Loki. STRUCTURED METADATA (Loki 3) stores
+      // it next to the line, NOT indexed, but still filterable:
+      //   {container="api"} | req_id="03223f34-..."
+      stage.structured_metadata {
+        values = { req_id = "" }
+      }
+
+      stage.label_drop {
+        values = ["filename"] // full path: redundant with namespace/pod/container
+      }
+
+      forward_to = [loki.write.default.receiver]
+    }
+
+    // 5. PUSH to Loki (batched and retried on failure).
+    loki.write "default" {
+      endpoint {
+        url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
+      }
+    }
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: alloy
+  namespace: monitoring
+  labels: { app: alloy }
+spec:
+  selector:
+    matchLabels: { app: alloy }
+  template:
+    metadata:
+      labels: { app: alloy }
+      annotations:
+        config-version: "2"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: alloy
+          image: grafana/alloy:v1.22.0
+          args:
+            - run
+            - /etc/alloy/config.alloy
+            - --storage.path=/alloy-state # NOT under the image's /var/lib/alloy: owned by uid 473, and root without capabilities can't enter it
+            - --server.http.listen-addr=0.0.0.0:12345 # debug UI: shows the pipeline graph
+            - --disable-reporting
+          ports:
+            - name: http
+              containerPort: 12345
+          readinessProbe:
+            httpGet: { path: /-/ready, port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            # /var/log/pods is root:root 0750 on the node, so the collector must
+            # run as root to read it. Everything else is locked down: read-only
+            # mounts, read-only root filesystem, no capabilities, no escalation.
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: config, mountPath: /etc/alloy }
+            - { name: podlogs, mountPath: /var/log/pods, readOnly: true }
+            - { name: state, mountPath: /alloy-state }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: config
+          configMap: { name: alloy-config }
+        # hostPath = a directory of the NODE mounted into the pod. Powerful (and
+        # a security risk if writable), so: one exact directory, read-only.
+        - name: podlogs
+          hostPath: { path: /var/log/pods, type: Directory }
+        # Read positions survive pod restarts (an emptyDir would be wiped, and
+        # Alloy would re-ship old lines).
+        - name: state
+          hostPath: { path: /var/lib/alloy, type: DirectoryOrCreate }
+        - name: tmp
+          emptyDir: {}

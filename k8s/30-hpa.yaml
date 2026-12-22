@@ -1,0 +1,39 @@
+# HORIZONTAL POD AUTOSCALER: adds/removes API pods based on CPU usage.
+#
+#   desired = ceil( current pods x currentCPU / targetCPU )
+#   e.g. 2 pods at 120% of their CPU request, target 60% -> ceil(2 x 120/60) = 4 pods
+#
+# Needs: metrics-server (minikube addon) and resources.requests.cpu on the
+# pods. The percentage is relative to the REQUEST (100m in 20-api.yaml).
+#
+# Why the API autoscales on CPU: bcrypt hashing (login/register) and JSON
+# work are CPU-bound. The AI calls mostly WAIT on Groq (low CPU), and their
+# throughput is capped by the BullMQ limiter anyway.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api
+  minReplicas: 2 # never fewer than 2: survives one pod dying, zero-downtime deploys
+  maxReplicas: 6 # a cost/safety ceiling (and this machine's size)
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0 # react to spikes immediately
+    scaleDown:
+      # Wait before removing pods so a short dip doesn't cause "flapping"
+      # (scale down, spike, scale up again). 2 min for the demo; 5 min is the default.
+      stabilizationWindowSeconds: 120

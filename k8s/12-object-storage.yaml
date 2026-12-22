@@ -1,0 +1,80 @@
+# RustFS (S3-compatible object storage) for uploaded images.
+# Uploads live HERE, on a volume, not inside the API pods. That's what lets
+# the API run as many identical, disposable replicas (stateless).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: object-data
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+    # Never delete a data volume because it disappeared from git (or the app was deleted).
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: object-storage
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: object-storage }
+  template:
+    metadata:
+      labels: { app: object-storage }
+    spec:
+      containers:
+        - name: rustfs
+          image: rustfs/rustfs:latest
+          ports:
+            - containerPort: 9000
+          env:
+            - name: RUSTFS_VOLUMES
+              value: /data
+            - name: RUSTFS_ADDRESS
+              value: "0.0.0.0:9000"
+            # Single keys from a Secret (secretKeyRef) instead of the whole
+            # Secret (envFrom): RustFS wants different variable names than the
+            # API, but both read the SAME credentials, so they can't drift apart.
+            - name: RUSTFS_ACCESS_KEY
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: S3_ACCESS_KEY }
+            - name: RUSTFS_SECRET_KEY
+              valueFrom:
+                secretKeyRef: { name: app-secrets, key: S3_SECRET_KEY }
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          readinessProbe:
+            httpGet: { path: /health, port: 9000 }
+            periodSeconds: 10
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: object-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: object-storage
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  selector: { app: object-storage }
+  ports:
+    - port: 9000
+      targetPort: 9000

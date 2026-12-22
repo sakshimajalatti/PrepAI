@@ -1,0 +1,18 @@
+{
+  "name": "proprep-ai",
+  "private": true,
+  "description": "Repo-level tooling only (git hooks). App code lives in Client/ and server/.",
+  "scripts": {
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0"
+  },
+  "lint-staged": {
+    "server/**/*.js": [
+      "node server/node_modules/eslint/bin/eslint.js --fix",
+      "node server/node_modules/prettier/bin/prettier.cjs --write"
+    ]
+  }
+}

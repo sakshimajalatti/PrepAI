@@ -1,0 +1,237 @@
+# Continuous Integration: every push and pull request is linted, tested,
+# built into Docker images and scanned for vulnerabilities.
+#
+#   push / PR ──► server (lint, audit, tests on real Mongo+Redis) ─┐
+#             └─► client (tests, audit, build) ────────────────────┴─► docker (build, Trivy scan, push on main)
+#
+# SECURITY: every third-party action is pinned to a full COMMIT SHA, not a
+# tag. Tags can be moved: in March 2026 attackers force-pushed 76 of 77
+# aquasecurity/trivy-action tags to credential-stealing malware
+# (CVE-2026-33634). A SHA can't be changed. The comment keeps it readable,
+# and Dependabot (dependabot.yml) proposes SHA bumps for new releases.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # "Run workflow" button in the Actions tab
+
+# A new push to the same branch cancels the run still going for the old commit.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# LEAST PRIVILEGE: the automatic GITHUB_TOKEN can only READ the repo by
+# default. Jobs that need more (pushing images) ask for it explicitly.
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  # ---------------------------------------------------------------- server
+  server:
+    name: Server (lint, audit, test)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+
+    # SERVICE CONTAINERS: real MongoDB and Redis next to the job, like
+    # docker-compose. The tests run against them instead of downloading a
+    # mongod binary (tests/setup/globalSetup.js skips it when MONGO_URI_TEST is set).
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm # caches ~/.npm keyed on the lockfile: much faster installs
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install (exact lockfile versions)
+        run: npm ci
+        env:
+          MONGOMS_DISABLE_POSTINSTALL: "1" # don't download mongod; the service container is used
+
+      - name: Lint
+        run: npm run lint
+      - name: Check formatting (Prettier)
+        run: npm run format:check
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Test with coverage (incl. Redis, queue and quota tests)
+        run: npm run test:coverage
+        env:
+          MONGO_URI_TEST: mongodb://localhost:27017
+          TEST_REDIS_URL: redis://localhost:6379/15
+
+      - name: Upload coverage report
+        if: always() # also when tests fail: that's when you want to look at it
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-coverage
+          path: server/coverage/lcov-report
+          retention-days: 7
+
+  # ---------------------------------------------------------------- client
+  client:
+    name: Client (test, audit, build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: Client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: Client/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - run: npm test
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Build
+        run: npm run build
+
+  # ---------------------------------------------------------------- docker
+  docker:
+    name: Docker image (${{ matrix.image }})
+    needs: [server, client] # never build images from code that fails its tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push to GitHub Container Registry (ghcr.io)
+    strategy:
+      fail-fast: false
+      matrix: # same steps, run once per image, in parallel
+        include:
+          - image: api
+            context: ./server
+          - image: web
+            context: ./Client
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Tags: sha-<7 chars> on every build (immutable: always the same code),
+      # the branch name, and "latest" on main. Deploy by SHA, never by
+      # "latest": a SHA tells you exactly which commit is running and makes
+      # rollback a one-line change. (ArgoCD in Phase 8 will use these.)
+      - name: Image metadata (tags, labels)
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/proprep-${{ matrix.image }}
+          tags: |
+            type=sha
+            type=ref,event=branch
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # 1) Build and LOAD into the runner's Docker (not pushed yet) so it can be scanned.
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          load: true
+          tags: proprep-${{ matrix.image }}:ci
+          # GitHub Actions layer cache: unchanged layers (npm ci!) are reused between runs.
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+      # 2) Fail the pipeline on HIGH/CRITICAL vulnerabilities that HAVE a fix
+      #    (unfixed ones can't be acted on yet and would only add noise).
+      - name: Scan image (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0 (post-incident release)
+        with:
+          image-ref: proprep-${{ matrix.image }}:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+
+      # 3) Only pushes to main publish images. PRs (possibly from forks) never
+      #    get registry credentials.
+      - name: Log in to ghcr.io
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }} # built-in, short-lived token: no secret to manage
+
+      - name: Push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }} # everything is cached from step 1: seconds
+
+  # ---------------------------------------------------------------- deploy (GitOps)
+  # CI does NOT deploy to the cluster and holds NO cluster credentials. It only
+  # writes the new image tags into k8s/ and commits. ArgoCD (Phase 8) sees the
+  # commit and rolls it out. Git = the single source of truth and the audit log;
+  # rollback = `git revert`.
+  deploy:
+    name: Update image tags (GitOps)
+    needs: [docker]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # commit the manifest change
+    concurrency:
+      group: gitops-deploy # two merges in a row: commits happen one after the other
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Point the manifests at the images built from this commit
+        run: |
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"   # registry paths must be lowercase
+          TAG="sha-${GITHUB_SHA::7}"              # same tag docker/metadata-action created
+          sed -i -E "s#image: .*proprep-api:.*#image: ghcr.io/${OWNER}/proprep-api:${TAG}#" k8s/20-api.yaml k8s/21-worker.yaml
+          sed -i -E "s#image: .*proprep-web:.*#image: ghcr.io/${OWNER}/proprep-web:${TAG}#" k8s/22-web.yaml
+          git diff --stat
+
+      # Commits made with GITHUB_TOKEN do not trigger new workflow runs, so this
+      # can't loop. (With branch protection on main, push with a deploy key or
+      # open a PR instead.)
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add k8s/
+          git diff --cached --quiet && { echo "Image tags already up to date"; exit 0; }
+          git commit -m "deploy: images sha-${GITHUB_SHA::7}"
+          git push

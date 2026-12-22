@@ -1,0 +1,149 @@
+# GRAFANA: the UI. It stores no metrics or logs itself: it QUERIES Prometheus
+# (PromQL) and Loki (LogQL) and draws the results.
+#
+# EVERYTHING AS CODE (provisioning): the datasources and the dashboard are
+# files in ConfigMaps that Grafana loads at startup. So Grafana is STATELESS
+# (emptyDir, no PVC): delete the pod and an identical one comes back. Changes
+# made by clicking in the UI are NOT kept; edit the files instead, and the
+# change is reviewed in git like any other code.
+#
+# Login: user "admin", password in the Secret created by create-secrets.sh.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasources
+  namespace: monitoring
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus           # fixed uid: the dashboard JSON refers to it
+        type: prometheus
+        access: proxy             # the Grafana SERVER queries it (the browser never talks to Prometheus)
+        url: http://prometheus.monitoring.svc:9090
+        isDefault: true
+        jsonData:
+          timeInterval: 15s       # = scrape_interval, so $__rate_interval is computed correctly
+      - name: Loki
+        uid: loki
+        type: loki
+        access: proxy
+        url: http://loki.monitoring.svc:3100
+        jsonData:
+          maxLines: 1000
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-provider
+  namespace: monitoring
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: proprep
+        folder: ProPrep
+        type: file
+        disableDeletion: true
+        allowUiUpdates: false     # the files are the source of truth
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: monitoring
+  labels: { app: grafana }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: grafana }
+  template:
+    metadata:
+      labels: { app: grafana }
+      annotations:
+        config-version: "1" # bump to restart after editing the dashboard/datasources
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 472 # "grafana" user of the official image
+        fsGroup: 472
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: grafana
+          image: grafana/grafana:13.3.2
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: GF_SECURITY_ADMIN_USER
+              valueFrom: { secretKeyRef: { name: grafana-admin, key: admin-user } }
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: grafana-admin, key: admin-password } }
+            - { name: GF_SERVER_ROOT_URL, value: "http://grafana.localhost:8081/" }
+            - { name: GF_USERS_ALLOW_SIGN_UP, value: "false" }
+            - { name: GF_AUTH_ANONYMOUS_ENABLED, value: "false" }
+            - { name: GF_ANALYTICS_REPORTING_ENABLED, value: "false" }
+            - { name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false" }
+            - { name: GF_NEWS_NEWS_FEED_ENABLED, value: "false" }
+            - { name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /var/lib/grafana/dashboards/proprep-api.json }
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/grafana }
+            - { name: datasources, mountPath: /etc/grafana/provisioning/datasources }
+            - { name: dashboard-provider, mountPath: /etc/grafana/provisioning/dashboards }
+            - { name: dashboards, mountPath: /var/lib/grafana/dashboards }
+      volumes:
+        - name: data
+          emptyDir: {} # stateless: everything important is provisioned from the ConfigMaps
+        - name: datasources
+          configMap: { name: grafana-datasources }
+        - name: dashboard-provider
+          configMap: { name: grafana-dashboard-provider }
+        - name: dashboards
+          configMap: { name: grafana-dashboard-proprep } # 31-grafana-dashboard.yaml
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  selector: { app: grafana }
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+---
+# Same ingress controller as the app, different host name. Browsers resolve
+# *.localhost to 127.0.0.1, so http://grafana.localhost:8081 just works with
+# the ingress port-forward. Prometheus and Loki get NO Ingress: they have no
+# login, so they stay internal (Grafana reaches them through their Services).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: grafana.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: grafana
+                port: { name: http }

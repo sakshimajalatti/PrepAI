@@ -1,0 +1,22 @@
+# Dependabot opens pull requests when dependencies have updates or security
+# fixes. CI (ci.yml) runs on those PRs, so you merge only what passes.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /server
+    schedule: { interval: weekly }
+    groups: # one PR per group instead of 20 small ones
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: npm
+    directory: /Client
+    schedule: { interval: weekly }
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: docker # base images: node, nginx-unprivileged
+    directories: [/server, /Client]
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions # bumps the pinned SHAs in ci.yml
+    directory: /
+    schedule: { interval: weekly }

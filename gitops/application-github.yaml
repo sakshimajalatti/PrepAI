@@ -1,0 +1,32 @@
+# The same Application, following the GitHub repo instead of the local Gitea.
+# Use it after the project is pushed (MONOREPO layout: manifests live in the
+# app repo's k8s/ folder; CI updates image tags there):
+#   kubectl apply -f gitops/application-github.yaml
+#
+# Public repo: works as is. Private repo: add a repository Secret with a
+# read-only GitHub token (fine-grained PAT, "Contents: read"), like setup-gitea.sh does.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: proprep
+  namespace: argocd
+spec:
+  project: proprep
+  source:
+    repoURL: https://github.com/samarthjadhav2712/proprep-ai.git
+    targetRevision: main
+    path: k8s
+    directory:
+      exclude: "{create-secrets.sh,examples/*}"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: proprep
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - PruneLast=true
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }

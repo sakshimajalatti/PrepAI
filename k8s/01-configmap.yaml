@@ -1,0 +1,33 @@
+# CONFIGMAP = non-secret configuration, injected into pods as environment
+# variables (envFrom in 20-api.yaml). Same image, different config per
+# environment: the "config lives in the environment" rule (12-factor app).
+#
+# Changing a ConfigMap does NOT restart running pods. Apply it, then:
+#   kubectl -n proprep rollout restart deployment/api deployment/worker
+#
+# Hostnames like "mongo" are SERVICE names: cluster DNS resolves them to the
+# Service's stable virtual IP (full name: mongo.proprep.svc.cluster.local).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+data:
+  NODE_ENV: "production"
+  PORT: "8000"
+  LOG_LEVEL: "info"
+  MONGO_URI: "mongodb://mongo:27017/proprep"
+  REDIS_URL: "redis://redis:6379"
+  STORAGE_DRIVER: "s3"
+  S3_ENDPOINT: "http://object-storage:9000"
+  S3_BUCKET: "proprep-uploads"
+  # The URL people open (the Ingress host). Must match for CORS.
+  CORS_ORIGINS: "http://proprep.localhost:8081"
+  COOKIE_SAMESITE: "strict" # one origin through the Ingress
+  COOKIE_SECURE: "false" # plain http locally; "true" once the Ingress has TLS
+  RUN_WORKER_IN_PROCESS: "false" # AI jobs run in the separate worker Deployment
+  AI_DAILY_QUOTA: "50"
+  AI_PER_MINUTE: "10"
+  AI_CONCURRENCY: "4"

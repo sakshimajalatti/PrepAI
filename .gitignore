@@ -1,0 +1,36 @@
+# ---------- Dependencies ----------
+node_modules/
+
+# ---------- Environment / secrets ----------
+# Ignore every .env variant in every folder, but keep the committed templates.
+.env
+.env.*
+!.env.example
+
+# ---------- Build output ----------
+dist/
+build/
+coverage/
+
+# ---------- Runtime data ----------
+# User uploads are data, not code. Keep the folder (via .gitkeep), ignore its contents.
+server/uploads/*
+!server/uploads/.gitkeep
+
+# ---------- Logs ----------
+logs/
+*.log
+npm-debug.log*
+
+# ---------- OS / editor ----------
+.DS_Store
+Thumbs.db
+.idea/
+
+# ---------- Local-only docs & personal files ----------
+Project-docs/
+*.pdf
+
+# ---------- Local-only study notes ----------
+# Project docs and interview notes stay on this machine, not on GitHub.
+docs/

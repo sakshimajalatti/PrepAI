@@ -1,0 +1,107 @@
+/*
+ * DESIGN SYSTEM
+ * One brand colour (indigo), slate neutrals, white surfaces, 1px borders and
+ * soft shadows. Every page uses the same few building blocks below (.btn-*,
+ * .card, .badge, .field), so the UI looks consistent and changes are made once.
+ *
+ * Font: Inter, SELF-HOSTED via @fontsource (bundled by Vite). No request to
+ * Google Fonts: faster first paint, works offline/behind firewalls, and no
+ * third party sees every page view.
+ */
+@import "@fontsource-variable/inter";
+@import "tailwindcss";
+/* Styles rendered markdown (AI answers): headings, lists, tables, code. */
+@plugin "@tailwindcss/typography";
+
+@theme {
+    --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --breakpoint-3xl: 1920px;
+    /* Brand = Tailwind's indigo scale, full range so every shade class exists. */
+    --color-brand-50: #eef2ff;
+    --color-brand-100: #e0e7ff;
+    --color-brand-200: #c7d2fe;
+    --color-brand-300: #a5b4fc;
+    --color-brand-400: #818cf8;
+    --color-brand-500: #6366f1;
+    --color-brand-600: #4f46e5;
+    --color-brand-700: #4338ca;
+    --color-brand-800: #3730a3;
+    --color-brand-900: #312e81;
+}
+
+@layer base {
+    html {
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+        @apply bg-slate-50 text-slate-800;
+        overflow-x: hidden;
+    }
+
+    /* Visible focus ring for keyboard users only (not on mouse click). */
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-brand-500;
+    }
+}
+
+@layer components {
+    .btn-primary {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 bg-brand-600 text-white shadow-sm hover:bg-brand-700;
+    }
+    .btn-secondary {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50;
+    }
+    .btn-ghost {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+    }
+    .btn-danger {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 bg-rose-600 text-white shadow-sm hover:bg-rose-700;
+    }
+
+    .card {
+        @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+    }
+
+    .badge {
+        @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+    }
+
+    .field {
+        @apply flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2.5 shadow-sm transition focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100;
+    }
+
+    .page {
+        @apply mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8;
+    }
+}
+
+/* Modal / dropdown entrance animations (referenced by Modal.jsx). */
+@layer utilities {
+    @keyframes fade-in {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+    @keyframes scale-up {
+        from { opacity: 0; transform: translateY(8px) scale(0.98); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-fade-in {
+        animation: fade-in 150ms ease-out;
+    }
+    .animate-scale-up {
+        animation: scale-up 180ms ease-out;
+    }
+}
+
+/* Respect the OS "reduce motion" setting (accessibility). */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

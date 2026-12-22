@@ -1,0 +1,502 @@
+import React, { useId, useMemo, useState } from 'react'
+import toast from 'react-hot-toast'
+import {
+  AlertCircle,
+  ChevronDown,
+  Code2,
+  FolderGit2,
+  MessageSquare,
+  Sparkles,
+  Target,
+} from 'lucide-react'
+import axiosInstance from '../../../utils/axiosInstance'
+import { API_PATHS } from '../../../utils/apiPath'
+import { formatDate } from '../../../utils/helper'
+import AIResponsePreview from '../../InterviewPrep/components/AIResponsePreview'
+import Drawer from '../../../components/Drawer'
+import EmptyState from '../../../components/ui/EmptyState'
+import Spinner from '../../../components/ui/Spinner'
+
+const CATEGORY_CONFIG = {
+  technical: {
+    label: 'Technical',
+    icon: Code2,
+    badge: 'bg-brand-50 text-brand-700',
+  },
+  project_experience: {
+    label: 'Projects & Experience',
+    icon: FolderGit2,
+    badge: 'bg-sky-50 text-sky-700',
+  },
+  skill_gap: {
+    label: 'Skill Gaps',
+    icon: Target,
+    badge: 'bg-amber-50 text-amber-700',
+  },
+  hr_behavioral: {
+    label: 'HR & Behavioral',
+    icon: MessageSquare,
+    badge: 'bg-violet-50 text-violet-700',
+  },
+}
+
+const DIFFICULTY_CONFIG = {
+  beginner: { label: 'Beginner', badge: 'bg-emerald-50 text-emerald-700' },
+  intermediate: { label: 'Intermediate', badge: 'bg-amber-50 text-amber-700' },
+  advanced: { label: 'Advanced', badge: 'bg-rose-50 text-rose-700' },
+}
+
+const PersonalizedQuestionCard = ({ item, index, onExplain }) => {
+  const [expanded, setExpanded] = useState(false)
+  const answerId = useId()
+  const catMeta = CATEGORY_CONFIG[item.category] || CATEGORY_CONFIG.technical
+  const diffMeta = DIFFICULTY_CONFIG[item.difficulty] || DIFFICULTY_CONFIG.intermediate
+
+  return (
+    <div className="card overflow-hidden px-5 py-4 transition-colors hover:border-slate-300">
+      <div className="flex items-start justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          aria-controls={answerId}
+          className="flex flex-1 flex-col gap-2 text-left cursor-pointer"
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-semibold text-slate-400">Q{index + 1}</span>
+            <span className={`badge ${catMeta.badge}`}>{catMeta.label}</span>
+            <span className={`badge ${diffMeta.badge}`}>{diffMeta.label}</span>
+            {item.focusTag && (
+              <span className="badge bg-slate-100 text-slate-600">{item.focusTag}</span>
+            )}
+          </div>
+          <h3 className="text-sm font-semibold leading-relaxed text-slate-900 md:text-base">
+            {item.question}
+          </h3>
+          {item.rationale && (
+            <p className="text-xs text-slate-500">{item.rationale}</p>
+          )}
+        </button>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            className="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-50 cursor-pointer sm:flex"
+            onClick={() => {
+              setExpanded(true)
+              onExplain(item.question)
+            }}
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            Explain
+          </button>
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-label={expanded ? 'Hide model answer' : 'Show model answer'}
+            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+          >
+            <ChevronDown
+              className={`h-5 w-5 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
+            />
+          </button>
+        </div>
+      </div>
+
+      {expanded && (
+        <div id={answerId} className="mt-4 border-t border-slate-100 pt-4">
+          <AIResponsePreview content={item.answer || 'No model answer provided.'} />
+          <button
+            type="button"
+            className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-brand-700 hover:underline sm:hidden"
+            onClick={() => onExplain(item.question)}
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            Explain this concept
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+const PersonalizedPrepSection = ({
+  resume,
+  preference,
+  skillGap,
+  prep,
+  onPrepGenerated,
+  onGoToUpload,
+  onGoToRole,
+}) => {
+  const [selectedCategories, setSelectedCategories] = useState([
+    'technical',
+    'project_experience',
+    'skill_gap',
+    'hr_behavioral',
+  ])
+  const [selectedDifficulties, setSelectedDifficulties] = useState([
+    'beginner',
+    'intermediate',
+    'advanced',
+  ])
+  const [questionsPerCategory, setQuestionsPerCategory] = useState(3)
+  const [generating, setGenerating] = useState(false)
+  const [error, setError] = useState('')
+
+  // Filters for generated questions
+  const [categoryFilter, setCategoryFilter] = useState('all')
+  const [difficultyFilter, setDifficultyFilter] = useState('all')
+
+  // Concept explanation drawer (reuses existing /api/v1/ai/generate-explanation endpoint)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [explainLoading, setExplainLoading] = useState(false)
+  const [explainError, setExplainError] = useState('')
+  const [explanation, setExplanation] = useState(null)
+
+  const toggleItem = (list, setList, value) => {
+    if (list.includes(value)) {
+      if (list.length === 1) {
+        toast('Select at least one option.')
+        return
+      }
+      setList(list.filter((x) => x !== value))
+    } else {
+      setList([...list, value])
+    }
+  }
+
+  const handleGenerate = async () => {
+    setError('')
+    setGenerating(true)
+    try {
+      const res = await axiosInstance.post(API_PATHS.RESUME.GENERATE_PREP, {
+        role: preference?.role || '',
+        experienceLevel: preference?.experienceLevel || '0-2 years',
+        categories: selectedCategories,
+        difficulties: selectedDifficulties,
+        questionsPerCategory,
+      })
+      onPrepGenerated(res.data?.personalizedPrep)
+      setCategoryFilter('all')
+      setDifficultyFilter('all')
+      toast.success('Personalized interview kit generated!')
+    } catch (err) {
+      const message =
+        err.response?.data?.message || 'Failed to generate personalized questions. Please try again.'
+      setError(message)
+      toast.error(message)
+    } finally {
+      setGenerating(false)
+    }
+  }
+
+  const handleExplainConcept = async (questionText) => {
+    setDrawerOpen(true)
+    setExplainLoading(true)
+    setExplainError('')
+    setExplanation(null)
+    try {
+      const res = await axiosInstance.post(API_PATHS.AI.GENERATE_EXPLANATION, {
+        question: questionText,
+      })
+      setExplanation(res.data)
+    } catch (err) {
+      setExplainError(
+        err.response?.data?.message || 'Unable to generate explanation right now. Please try again.'
+      )
+    } finally {
+      setExplainLoading(false)
+    }
+  }
+
+  const questions = useMemo(() => prep?.questions || [], [prep?.questions])
+  const filteredQuestions = useMemo(
+    () =>
+      questions.filter((q) => {
+        if (categoryFilter !== 'all' && q.category !== categoryFilter) return false
+        if (difficultyFilter !== 'all' && q.difficulty !== difficultyFilter) return false
+        return true
+      }),
+    [questions, categoryFilter, difficultyFilter]
+  )
+
+  if (!resume) {
+    return (
+      <EmptyState
+        icon={Sparkles}
+        title="Upload your resume first"
+        description="Personalized interview questions are built from your actual projects, experience, and skills."
+        action={
+          <button type="button" className="btn-primary" onClick={onGoToUpload}>
+            Go to Resume Upload
+          </button>
+        }
+      />
+    )
+  }
+
+  if (!preference?.role) {
+    return (
+      <EmptyState
+        icon={Sparkles}
+        title="Choose your target job role"
+        description="Select your desired role in Step 2 so AI can tailor technical, project, skill-gap, and behavioral questions."
+        action={
+          <button type="button" className="btn-primary" onClick={onGoToRole}>
+            Go to Job Role & Skills
+          </button>
+        }
+      />
+    )
+  }
+
+  const gapCount =
+    (skillGap?.missingSkills?.length || 0) + (skillGap?.needsImprovementSkills?.length || 0)
+
+  return (
+    <div className="space-y-6">
+      {/* Generation Controls */}
+      <div className="card p-5 sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Personalized Interview Questions
+            </h2>
+            <p className="mt-0.5 text-sm text-slate-500">
+              Tailored for <strong className="text-slate-700">{preference.role}</strong> using your
+              uploaded resume
+              {gapCount > 0 ? ` and ${gapCount} identified skill gap${gapCount === 1 ? '' : 's'}` : ''}.
+            </p>
+          </div>
+          {prep?.generatedAt && (
+            <span className="badge shrink-0 bg-slate-100 text-slate-600">
+              Updated {formatDate(prep.generatedAt)}
+            </span>
+          )}
+        </div>
+
+        {/* Category toggles */}
+        <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Question Categories
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {Object.entries(CATEGORY_CONFIG).map(([key, cfg]) => {
+                const active = selectedCategories.includes(key)
+                const Icon = cfg.icon
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => toggleItem(selectedCategories, setSelectedCategories, key)}
+                    aria-pressed={active}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'border-brand-600 bg-brand-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    {cfg.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Difficulty Levels & Count
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {Object.entries(DIFFICULTY_CONFIG).map(([key, cfg]) => {
+                const active = selectedDifficulties.includes(key)
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => toggleItem(selectedDifficulties, setSelectedDifficulties, key)}
+                    aria-pressed={active}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'border-brand-600 bg-brand-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                    }`}
+                  >
+                    {cfg.label}
+                  </button>
+                )
+              })}
+
+              <select
+                aria-label="Questions per category"
+                value={questionsPerCategory}
+                onChange={(e) => setQuestionsPerCategory(Number(e.target.value))}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-brand-500"
+              >
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n} / category
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+          <p className="text-xs text-slate-500">
+            Total to generate: {selectedCategories.length * questionsPerCategory} questions
+            {!skillGap?.analyzedAt && (
+              <span className="ml-1 text-amber-700">
+                (Run Step 3 first for sharper skill-gap questions)
+              </span>
+            )}
+          </p>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={handleGenerate}
+            disabled={generating}
+          >
+            {generating ? <Spinner /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+            {generating
+              ? 'Generating questions...'
+              : questions.length > 0
+                ? 'Regenerate Questions'
+                : 'Generate Personalized Questions'}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p className="flex-1">{error}</p>
+        </div>
+      )}
+
+      {generating && (
+        <div className="space-y-3" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="card animate-pulse space-y-3 p-5">
+              <div className="flex gap-2">
+                <div className="h-5 w-20 rounded-full bg-slate-100" />
+                <div className="h-5 w-16 rounded-full bg-slate-100" />
+              </div>
+              <div className="h-4 w-3/4 rounded bg-slate-200" />
+              <div className="h-3 w-1/2 rounded bg-slate-100" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Results + Filter Bar */}
+      {!generating && questions.length > 0 && (
+        <div className="space-y-4">
+          {prep.summary && (
+            <div className="rounded-xl border border-brand-100 bg-brand-50/50 px-4 py-3 text-sm text-slate-700">
+              {prep.summary}
+            </div>
+          )}
+
+          {/* Filter pills */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by category">
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('all')}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  categoryFilter === 'all'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                All ({questions.length})
+              </button>
+              {Object.entries(CATEGORY_CONFIG).map(([key, cfg]) => {
+                const count = questions.filter((q) => q.category === key).length
+                if (count === 0) return null
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setCategoryFilter(key)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                      categoryFilter === key
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {cfg.label} ({count})
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="flex items-center gap-1.5" role="group" aria-label="Filter by difficulty">
+              {['all', 'beginner', 'intermediate', 'advanced'].map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => setDifficultyFilter(lvl)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium capitalize transition-colors cursor-pointer ${
+                    difficultyFilter === lvl
+                      ? 'bg-brand-100 text-brand-700'
+                      : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+                  }`}
+                >
+                  {lvl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredQuestions.length > 0 ? (
+            <div className="space-y-3">
+              {filteredQuestions.map((item, idx) => (
+                <PersonalizedQuestionCard
+                  key={`${item.question.slice(0, 40)}-${idx}`}
+                  item={item}
+                  index={idx}
+                  onExplain={handleExplainConcept}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="card px-6 py-10 text-center text-sm text-slate-500">
+              No questions match the selected filters.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Concept Explanation Side Drawer */}
+      <Drawer
+        isOpen={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title={explanation?.title || 'AI Concept Explanation'}
+      >
+        {explainLoading ? (
+          <div className="flex min-h-[200px] flex-col items-center justify-center gap-2 text-slate-500">
+            <Spinner className="h-6 w-6 text-brand-600" />
+            <span className="text-sm">Generating explanation...</span>
+          </div>
+        ) : explainError ? (
+          <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+            {explainError}
+          </div>
+        ) : explanation ? (
+          <AIResponsePreview content={explanation.explanation} />
+        ) : null}
+      </Drawer>
+    </div>
+  )
+}
+
+export default PersonalizedPrepSection

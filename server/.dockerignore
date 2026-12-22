@@ -1,0 +1,18 @@
+# Everything NOT needed at runtime stays out of the build context:
+# smaller context = faster builds, and secrets can't leak into an image layer.
+node_modules
+npm-debug.log*
+.env
+.env.*
+!.env.example
+uploads/*
+coverage
+tests
+jest.config.js
+eslint.config.js
+.prettierrc.json
+.prettierignore
+vercel.json
+Dockerfile
+.dockerignore
+*.md

@@ -1,0 +1,68 @@
+# The React app served by nginx (the image from Client/Dockerfile).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels: { app: web }
+spec:
+  replicas: 2 # 2 = a pod can die or be redeployed without downtime
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: web }
+  template:
+    metadata:
+      labels: { app: web }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101 # the nginx user in nginx-unprivileged
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: web
+          image: ghcr.io/samarthjadhav2712/proprep-web:sha-07aa324
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { cpu: 250m, memory: 128Mi }
+          livenessProbe:
+            httpGet: { path: /nginx-health, port: http }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /nginx-health, port: http }
+            periodSeconds: 5
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - name: tmp # nginx pid file + temp buffers
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 32Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  selector: { app: web }
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

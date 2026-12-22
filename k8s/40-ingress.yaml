@@ -1,0 +1,41 @@
+# INGRESS: HTTP routing from OUTSIDE the cluster to Services, by host and path.
+# The Ingress object is just rules; an INGRESS CONTROLLER (here ingress-nginx,
+# the minikube addon) is the actual reverse proxy that reads them.
+#
+#   http://proprep.localhost:8081/api/...      -> Service api:8000
+#   http://proprep.localhost:8081/uploads/...  -> Service api:8000
+#   http://proprep.localhost:8081/...          -> Service web:8080 (React app)
+#
+# Everything on ONE origin: no CORS preflights, SameSite=Strict cookies.
+#
+# NOTE: the ingress-nginx project was retired in 2026; the Kubernetes
+# successor to Ingress is the Gateway API (HTTPRoute). The Ingress concepts
+# carry over directly.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: proprep
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "130" # AI requests can take ~110s
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "130"
+    nginx.ingress.kubernetes.io/proxy-body-size: "12m" # audio uploads up to 10 MB
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: proprep.localhost # *.localhost resolves to 127.0.0.1, no hosts-file edit needed
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: api, port: { number: 8000 } }
+          - path: /uploads
+            pathType: Prefix
+            backend:
+              service: { name: api, port: { number: 8000 } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: web, port: { number: 8080 } }

@@ -1,0 +1,48 @@
+# BullMQ worker: same image as the API, different command, no Service (it
+# receives no traffic; it pulls jobs from Redis). Scale it on its own:
+#   kubectl -n proprep scale deployment/worker --replicas=3
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels: { app: worker }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: worker }
+  template:
+    metadata:
+      labels: { app: worker }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 70 # worker.js waits up to 60s for active AI jobs
+      containers:
+        - name: worker
+          image: ghcr.io/samarthjadhav2712/proprep-api:sha-07aa324
+          imagePullPolicy: IfNotPresent
+          command: ["node", "worker.js"]
+          envFrom:
+            - configMapRef: { name: app-config }
+            - secretRef: { name: app-secrets }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 384Mi }
+          # No HTTP probes: the worker has no HTTP server. If the process
+          # crashes, the container exits and Kubernetes restarts it anyway.
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }

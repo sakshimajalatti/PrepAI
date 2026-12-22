@@ -1,0 +1,9 @@
+# A NAMESPACE is a folder inside the cluster: every ProPrep resource lives in
+# "proprep", separate from system components. `kubectl delete namespace
+# proprep` removes the whole app in one command (PVC data included!).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"

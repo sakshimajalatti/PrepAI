@@ -1,0 +1,135 @@
+# LOKI: a log database "like Prometheus, but for logs".
+#
+# KEY IDEA: Loki indexes only a few LABELS (namespace, app, pod, level), NOT the
+# text of the log lines. Lines are compressed into chunks and searched by brute
+# force AFTER the labels narrow them down. That makes it far cheaper to run than
+# Elasticsearch (which indexes every word), at the cost of slower full-text
+# search. Same label model as Prometheus, so Grafana can jump from a metric
+# spike to the logs of the same pod and time range.
+#
+# Mode: single binary ("monolithic"), filesystem storage on a PVC. Fine for one
+# machine. At scale the same binary is split into read/write/backend roles and
+# chunks go to S3-compatible object storage.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loki-config
+  namespace: monitoring
+data:
+  loki.yaml: |
+    auth_enabled: false  # single tenant (multi-tenant = X-Scope-OrgID header per team)
+
+    server:
+      http_listen_port: 3100
+      grpc_listen_port: 9095
+      log_level: warn
+
+    common:
+      instance_addr: 127.0.0.1
+      path_prefix: /loki
+      replication_factor: 1         # one copy: there is only one Loki
+      ring:
+        kvstore: { store: inmemory }
+      storage:
+        filesystem:
+          chunks_directory: /loki/chunks
+          rules_directory: /loki/rules
+
+    schema_config:
+      configs:
+        - from: "2024-04-01"
+          store: tsdb               # the current index format
+          object_store: filesystem
+          schema: v13               # needed for structured metadata (see 21-alloy.yaml)
+          index: { prefix: index_, period: 24h }
+
+    limits_config:
+      retention_period: 168h        # 7 days, same as Prometheus
+      allow_structured_metadata: true
+      volume_enabled: true
+
+    # The compactor merges index files and DELETES chunks older than the retention.
+    compactor:
+      working_directory: /loki/compactor
+      retention_enabled: true
+      delete_request_store: filesystem
+
+    analytics:
+      reporting_enabled: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: loki-data
+  namespace: monitoring
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loki
+  namespace: monitoring
+  labels: { app: loki }
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: { app: loki }
+  template:
+    metadata:
+      labels: { app: loki }
+      annotations:
+        config-version: "1"
+    spec:
+      automountServiceAccountToken: false # Loki never calls the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001 # the user of the official image
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: loki
+          image: grafana/loki:3.7.11
+          args: [-config.file=/etc/loki/loki.yaml]
+          ports:
+            - name: http
+              containerPort: 3100
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 10
+            initialDelaySeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 192Mi }
+            limits: { memory: 768Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: config, mountPath: /etc/loki }
+            - { name: data, mountPath: /loki }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: config
+          configMap: { name: loki-config }
+        - name: data
+          persistentVolumeClaim: { claimName: loki-data }
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: loki
+  namespace: monitoring
+spec:
+  selector: { app: loki }
+  ports:
+    - name: http
+      port: 3100
+      targetPort: http

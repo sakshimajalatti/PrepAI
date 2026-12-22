@@ -1,0 +1,243 @@
+# PROMETHEUS: a time-series database that PULLS metrics.
+#
+# Every 15s it sends GET /metrics to each target and stores every number with a
+# timestamp. PULL (not push) means: the app doesn't need to know Prometheus
+# exists, a dead target is detected immediately (the scrape fails -> up == 0),
+# and Prometheus controls the load.
+#
+# FINDING TARGETS: API pods come and go (rollouts, HPA 2..6), so IPs can't be
+# hard-coded. Prometheus asks the KUBERNETES API for the pod list
+# (kubernetes_sd_configs) and keeps those that opt in with the
+# prometheus.io/scrape annotation (see k8s/20-api.yaml). That needs RBAC:
+# permission to list pods, granted below for the proprep namespace ONLY.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus
+  namespace: monitoring
+---
+# Role (namespaced) instead of ClusterRole: Prometheus may see pods in
+# "proprep" and nothing else in the cluster. Least privilege.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: prometheus-discovery
+  namespace: proprep # the namespace the permission applies TO
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch] # read-only
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: prometheus-discovery
+  namespace: proprep
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: prometheus-discovery
+subjects:
+  - kind: ServiceAccount
+    name: prometheus
+    namespace: monitoring # the ServiceAccount lives in ANOTHER namespace: that's allowed
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s     # how often to pull
+      evaluation_interval: 15s # how often to evaluate the alert rules
+
+    rule_files:
+      - /etc/prometheus/alerts.yml
+
+    scrape_configs:
+      # ---- the app: discovered through the Kubernetes API ----
+      - job_name: proprep-api
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [proprep]
+        # RELABELING runs BEFORE each scrape and rewrites the discovered target.
+        # Kubernetes metadata arrives as __meta_* labels; labels starting with
+        # __ are dropped after relabeling, so we copy over only what we want.
+        relabel_configs:
+          # 1. keep only pods annotated prometheus.io/scrape: "true"
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            regex: "true"
+            action: keep
+          # 2. skip pods that aren't running (Pending, Succeeded...)
+          - source_labels: [__meta_kubernetes_pod_phase]
+            regex: Running
+            action: keep
+          # 3. scrape <pod IP>:<prometheus.io/port>
+          - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            regex: (.+);(.+)
+            replacement: $1:$2
+            target_label: __address__
+          # 4. path from prometheus.io/path (default /metrics)
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+            regex: (.+)
+            target_label: __metrics_path__
+          # 5. readable labels on every series
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            target_label: app
+
+      # ---- monitoring the monitoring (static: fixed Service names) ----
+      - job_name: prometheus
+        static_configs:
+          - targets: [localhost:9090]
+      - job_name: loki
+        static_configs:
+          - targets: [loki.monitoring.svc:3100]
+
+  # ALERT RULES. No Alertmanager in this setup (nobody gets paged): the rules
+  # are still evaluated, and firing alerts show on Prometheus's /alerts page
+  # and in Grafana. Adding Alertmanager later = routing these to Slack/email.
+  #
+  # `for:` = the condition must hold that long before firing. It filters out
+  # blips (one slow request, one pod restart) so alerts mean "real problem".
+  alerts.yml: |
+    groups:
+      - name: proprep-api
+        rules:
+          - alert: ApiTargetDown
+            expr: up{job="proprep-api"} == 0
+            for: 1m
+            labels: { severity: critical }
+            annotations:
+              summary: "API pod {{ $labels.pod }} can't be scraped"
+
+          - alert: ApiHighErrorRate
+            # share of requests answered with 5xx over the last 5 minutes
+            expr: |
+              sum(rate(http_request_duration_seconds_count{job="proprep-api", status_code=~"5.."}[5m]))
+                /
+              sum(rate(http_request_duration_seconds_count{job="proprep-api"}[5m])) > 0.05
+            for: 5m
+            labels: { severity: critical }
+            annotations:
+              summary: "More than 5% of API requests are failing (5xx)"
+
+          - alert: ApiSlowRequests
+            # p95 of the NON-AI routes (AI calls legitimately take seconds)
+            expr: |
+              histogram_quantile(0.95,
+                sum by (le) (rate(http_request_duration_seconds_bucket{job="proprep-api", route!~".*/ai/.*"}[5m]))
+              ) > 1
+            for: 10m
+            labels: { severity: warning }
+            annotations:
+              summary: "p95 latency of non-AI API routes is above 1s"
+
+          - alert: AiCircuitBreakerOpen
+            expr: max(ai_circuit_breaker_state) == 2
+            for: 1m
+            labels: { severity: warning }
+            annotations:
+              summary: "Groq circuit breaker is OPEN: AI features are failing fast"
+
+          - alert: AiQueueBacklog
+            # every API pod reports the same shared queue -> max, not sum
+            expr: max(ai_queue_jobs{state="waiting"}) > 20
+            for: 5m
+            labels: { severity: warning }
+            annotations:
+              summary: "More than 20 AI jobs waiting: workers can't keep up"
+---
+# The TSDB on a volume, so a restart doesn't wipe the history.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: prometheus-data
+  namespace: monitoring
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: monitoring
+  labels: { app: prometheus }
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # one TSDB on a ReadWriteOnce volume: never two pods at once
+  selector:
+    matchLabels: { app: prometheus }
+  template:
+    metadata:
+      labels: { app: prometheus }
+      annotations:
+        # restart the pod when the config changes (bump on edit), or use
+        # `curl -X POST .../-/reload` thanks to --web.enable-lifecycle
+        config-version: "1"
+    spec:
+      serviceAccountName: prometheus
+      # Unlike the app pods, Prometheus DOES call the Kubernetes API, so it
+      # keeps its token (automountServiceAccountToken defaults to true).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534 # "nobody", as in the official image
+        fsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.16.0
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            # RETENTION: keep 7 days, but never more than 1.5 GB (the PVC is 2Gi)
+            - --storage.tsdb.retention.time=7d
+            - --storage.tsdb.retention.size=1500MB
+            - --web.enable-lifecycle # allows POST /-/reload after a config change
+          ports:
+            - name: http
+              containerPort: 9090
+          readinessProbe:
+            httpGet: { path: /-/ready, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /-/healthy, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 192Mi }
+            limits: { memory: 768Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: config, mountPath: /etc/prometheus }
+            - { name: data, mountPath: /prometheus }
+      volumes:
+        - name: config
+          configMap: { name: prometheus-config }
+        - name: data
+          persistentVolumeClaim: { claimName: prometheus-data }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: monitoring
+spec:
+  selector: { app: prometheus }
+  ports:
+    - name: http
+      port: 9090
+      targetPort: http

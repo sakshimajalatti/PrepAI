@@ -1,0 +1,35 @@
+# APPLICATION = "keep the cluster equal to THIS folder of THIS git repo".
+#
+#   git (desired state) ──► ArgoCD compares ──► cluster (live state)
+#                           Synced / OutOfSync, Healthy / Degraded
+#
+# ArgoCD PULLS from git (polling every ~3 min, or instantly via a webhook).
+# CI never needs cluster credentials: that's the security win of GitOps
+# ("pull" model) over "CI runs kubectl apply" ("push" model).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: proprep
+  namespace: argocd
+  # NO resources-finalizer on purpose: deleting this Application then leaves
+  # the running app alone instead of deleting everything it manages.
+spec:
+  project: proprep
+  source:
+    repoURL: http://gitea.gitops.svc.cluster.local:3000/proprep/proprep-deploy.git
+    targetRevision: main # branch to follow
+    path: k8s # folder with the manifests
+    directory:
+      exclude: "{create-secrets.sh,examples/*}" # not manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: proprep
+  syncPolicy:
+    automated:
+      prune: true # resource deleted from git -> deleted from the cluster
+      selfHeal: true # someone changes the cluster by hand -> ArgoCD reverts it to git
+    syncOptions:
+      - PruneLast=true # delete removed resources only after everything else is healthy
+    retry: # transient failures (API hiccup, webhook not ready) are retried
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }

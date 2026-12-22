@@ -1,0 +1,186 @@
+# ProPrep AI on YOUR machine/server (no cloud).
+#
+# TWO WAYS TO USE THIS FILE (compose "profiles"):
+#
+#   1. Development: infra only, run the code with `npm run dev`
+#        docker compose up -d
+#
+#   2. Full stack in containers (production-like): infra + api + worker + web
+#        docker compose --profile app up -d --build
+#        open http://localhost:8080
+#
+#   docker compose ps                  status + health of every service
+#   docker compose logs -f api worker  follow logs
+#   docker compose --profile app down  stop everything (data stays in named volumes)
+#   docker compose down -v             stop AND delete all data
+#
+# Settings: secrets come from server/.env (JWT_*, GROQ_*, SARVAM_*). Compose
+# variables like ${WEB_PORT} come from your shell or a root .env file (see
+# .env.example at the repo root). Neither file is committed.
+#
+# NETWORKING: compose puts every service on one private network where they
+# reach each other by SERVICE NAME (mongo, redis, api...). Only `web` needs a
+# port on the host. The infra ports below exist for `npm run dev` and are
+# bound to 127.0.0.1, so they're NOT reachable from your network.
+
+name: proprep
+
+# YAML anchor: settings shared by the api and worker containers (same image).
+x-api-common: &api-common
+  build:
+    context: ./server
+  image: proprep-api:local
+  init: true # tiny init (tini) as PID 1: forwards signals, reaps zombie processes
+  restart: unless-stopped
+  env_file:
+    - path: server/.env
+      required: false
+  # `environment` OVERRIDES server/.env: inside the network, services are
+  # reached by name, never via localhost (localhost = the container itself).
+  environment: &api-env
+    NODE_ENV: production
+    PORT: "8000"
+    MONGO_URI: mongodb://mongo:27017/proprep
+    REDIS_URL: redis://redis:6379
+    STORAGE_DRIVER: s3
+    S3_ENDPOINT: http://object-storage:9000
+    S3_ACCESS_KEY: ${S3_ACCESS_KEY:-proprep}
+    S3_SECRET_KEY: ${S3_SECRET_KEY:-proprep-dev-password}
+    # The browser sends an Origin header even to its own origin on POSTs, so
+    # the site's own URL must be in the CORS allow-list.
+    CORS_ORIGINS: ${WEB_ORIGIN:-http://localhost:8080}
+    # Same-origin behind nginx -> strict. Secure=false so it works over plain
+    # http on your LAN; set COOKIE_SECURE=true once you serve HTTPS.
+    COOKIE_SAMESITE: strict
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    LOG_LEVEL: info
+  depends_on:
+    mongo:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    object-storage:
+      condition: service_healthy
+  # ---- container hardening ----
+  read_only: true # root filesystem is read-only: an attacker can't drop files/binaries
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL] # no Linux capabilities: a web app needs none
+  security_opt:
+    - no-new-privileges:true # block privilege escalation via setuid binaries
+  deploy:
+    resources:
+      limits: # a memory leak or runaway loop can't take down the whole server
+        cpus: "1.0"
+        memory: 512M
+
+services:
+  # ======================= infrastructure =======================
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # --appendonly yes : persist to disk (AOF) so queued jobs/quotas survive a restart
+    # --maxmemory-policy noeviction : REQUIRED by BullMQ. With an eviction policy,
+    #   Redis could silently delete queue data when memory is full. Our cache keys
+    #   all have TTLs, so they clean themselves up anyway.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  object-storage:
+    # Self-hosted, S3-compatible object storage for uploads.
+    # NOTE: this used to be MinIO, but MinIO archived its community edition in
+    # 2026 and removed its Docker images. Because the app only speaks the
+    # standard S3 API, switching was a config change with zero code changes.
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+      RUSTFS_CONSOLE_ENABLE: "true"
+      # Change these! Read from your shell or the root .env file (never commit it).
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-proprep}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-proprep-dev-password}
+    ports:
+      - "127.0.0.1:9000:9000" # S3 API (used by the server)
+      - "127.0.0.1:9001:9001" # web console: http://localhost:9001
+    volumes:
+      - object-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ======================= application (profile: app) =======================
+  api:
+    <<: *api-common
+    profiles: ["app"]
+    environment:
+      # YAML merge (<<) is shallow: redefining `environment` would drop the
+      # shared one, so merge the shared env (&api-env) back in, then add to it.
+      <<: *api-env
+      RUN_WORKER_IN_PROCESS: "false" # AI jobs are processed by the `worker` service
+    # No `ports:`: the API is reachable ONLY through nginx (web), never directly.
+    stop_grace_period: 30s # > the 25s graceful-shutdown timeout in server.js
+
+  worker:
+    <<: *api-common
+    profiles: ["app"]
+    command: ["node", "worker.js"]
+    # Scale workers independently of the API:  docker compose --profile app up -d --scale worker=3
+    healthcheck:
+      disable: true # the image's HEALTHCHECK probes HTTP /healthz; the worker has no HTTP server
+    stop_grace_period: 65s # worker.js waits up to 60s for in-flight AI jobs
+
+  web:
+    profiles: ["app"]
+    build:
+      context: ./Client
+      args:
+        VITE_BASE_URL: "" # same-origin: nginx proxies /api
+    image: proprep-web:local
+    restart: unless-stopped
+    ports:
+      # Default: this machine only. To open it to your LAN: WEB_BIND=0.0.0.0
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy # nginx resolves "api" at startup
+    read_only: true
+    tmpfs:
+      - /tmp # nginx-unprivileged keeps its pid file and temp buffers here
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+
+volumes:
+  mongo-data:
+  redis-data:
+  object-data:

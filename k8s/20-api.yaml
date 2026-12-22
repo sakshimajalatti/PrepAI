@@ -1,0 +1,125 @@
+# The API: Deployment + Service.
+#
+# DEPLOYMENT = "keep N identical pods of this template running". It replaces
+# crashed pods, spreads them over nodes, and rolls out new versions gradually.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels: { app: api }
+spec:
+  # NO `replicas:` here, ON PURPOSE: the HPA (30-hpa.yaml) owns the replica
+  # count. If this file said `replicas: 2`, every `kubectl apply` would reset
+  # an autoscaled 5 back to 2 in the middle of a traffic spike.
+  revisionHistoryLimit: 5 # old ReplicaSets kept for `kubectl rollout undo`
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1 # start 1 new pod at a time...
+      maxUnavailable: 0 # ...and never drop below full capacity: zero-downtime deploys
+  selector:
+    matchLabels: { app: api } # which pods this Deployment owns (must match template labels)
+  template:
+    metadata:
+      labels: { app: api }
+      # Phase 9: Prometheus discovers pods through the Kubernetes API and
+      # scrapes only those that opt in with these annotations (a convention
+      # our prometheus.yml relabel rules implement, not built-in magic).
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: /metrics
+    spec:
+      automountServiceAccountToken: false # the app never calls the Kubernetes API: don't give it a token
+      securityContext:
+        runAsNonRoot: true # refuse to start if the image would run as root
+        runAsUser: 1000 # the "node" user from the image
+        seccompProfile: { type: RuntimeDefault } # block dangerous syscalls
+      # Must be longer than the app's own 25s graceful shutdown + the preStop sleep.
+      terminationGracePeriodSeconds: 35
+      containers:
+        - name: api
+          # Built locally and loaded into minikube (`minikube image load`).
+          # A fixed tag, never :latest, so you always know what's running.
+          # In CI/CD (Phase 8) this becomes ghcr.io/<you>/proprep-api:sha-xxxxxxx.
+          image: ghcr.io/samarthjadhav2712/proprep-api:sha-07aa324
+          imagePullPolicy: IfNotPresent # the image is already on the node: don't try a registry
+          ports:
+            - name: http
+              containerPort: 8000
+          # ALL keys of the ConfigMap and the Secret become environment variables.
+          envFrom:
+            - configMapRef: { name: app-config }
+            - secretRef: { name: app-secrets }
+          # requests = what the SCHEDULER reserves (and what HPA percentages are
+          # measured against). limits = the hard ceiling: over the memory limit
+          # the container is OOM-killed, over the CPU limit it's throttled.
+          resources:
+            requests: { cpu: 100m, memory: 192Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          # ---------- PROBES ----------
+          # startup:   gives a slow start time; liveness/readiness wait for it.
+          # liveness:  "is the process alive?" Failing -> container is RESTARTED.
+          #            /healthz checks nothing external: a Mongo outage must not
+          #            make Kubernetes restart every API pod (it wouldn't help).
+          # readiness: "can it serve traffic?" Failing -> pod is REMOVED from the
+          #            Service (no restart). /readyz checks Mongo and returns 503
+          #            while shutting down.
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 2
+            failureThreshold: 30 # up to 60s to start
+          #
+          # LESSON FROM THE HPA LOAD TEST: with the default timeoutSeconds: 1,
+          # pods busy with bcrypt answered /healthz too slowly, liveness failed,
+          # and the kubelet RESTARTED healthy-but-busy pods mid-spike, killing
+          # their in-flight requests and shifting load onto the others (a
+          # cascading failure). Liveness must mean "stuck", not "busy": a
+          # generous timeout and ~30s of consecutive failures before a restart.
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            # On delete, Kubernetes removes the pod from the Service AND sends
+            # SIGTERM at the same time; the ingress may still route to it for a
+            # moment. Waiting 5s first means no request hits a closing pod.
+            preStop:
+              sleep: { seconds: 5 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true # same as read_only in docker-compose
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        # emptyDir = scratch space that lives as long as the POD (not the
+        # container). The only writable place with a read-only root filesystem.
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+# Named "api" because the web image's nginx config proxies to http://api:8000,
+# so the same image works in docker-compose AND here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: proprep
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  selector: { app: api } # load-balances across every READY pod with this label
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

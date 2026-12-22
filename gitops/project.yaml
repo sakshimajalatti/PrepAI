@@ -1,0 +1,22 @@
+# APPPROJECT = a security boundary in ArgoCD: WHICH repos an Application may
+# deploy from, WHERE it may deploy to, and WHICH kinds of resources it may
+# create. The built-in "default" project allows everything, so a mistake (or
+# a compromised repo) could deploy anywhere in the cluster. This one can only
+# touch the "proprep" namespace, from our two repos.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: proprep
+  namespace: argocd
+spec:
+  description: ProPrep AI application
+  sourceRepos:
+    - http://gitea.gitops.svc.cluster.local:3000/proprep/proprep-deploy.git # local (now)
+    - https://github.com/samarthjadhav2712/proprep-ai.git # GitHub (after you push)
+  destinations:
+    - server: https://kubernetes.default.svc # this cluster
+      namespace: proprep
+  # Cluster-scoped kinds are denied unless listed: only our Namespace object.
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
