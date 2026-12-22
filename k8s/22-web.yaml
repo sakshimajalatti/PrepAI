@@ -25,7 +25,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: ghcr.io/samarthjadhav2712/proprep-web:sha-07aa324
+          image: ghcr.io/sakshimajalatti/proprep-web:sha-07aa324
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

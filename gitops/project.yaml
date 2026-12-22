@@ -12,7 +12,7 @@ spec:
   description: ProPrep AI application
   sourceRepos:
     - http://gitea.gitops.svc.cluster.local:3000/proprep/proprep-deploy.git # local (now)
-    - https://github.com/samarthjadhav2712/proprep-ai.git # GitHub (after you push)
+    - https://github.com/sakshimajalatti/PrepAI.git # GitHub (after you push)
   destinations:
     - server: https://kubernetes.default.svc # this cluster
       namespace: proprep

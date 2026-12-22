@@ -45,7 +45,7 @@ spec:
           # Built locally and loaded into minikube (`minikube image load`).
           # A fixed tag, never :latest, so you always know what's running.
           # In CI/CD (Phase 8) this becomes ghcr.io/<you>/proprep-api:sha-xxxxxxx.
-          image: ghcr.io/samarthjadhav2712/proprep-api:sha-07aa324
+          image: ghcr.io/sakshimajalatti/proprep-api:sha-07aa324
           imagePullPolicy: IfNotPresent # the image is already on the node: don't try a registry
           ports:
             - name: http

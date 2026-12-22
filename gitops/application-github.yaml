@@ -13,7 +13,7 @@ metadata:
 spec:
   project: proprep
   source:
-    repoURL: https://github.com/samarthjadhav2712/proprep-ai.git
+    repoURL: https://github.com/sakshimajalatti/PrepAI.git
     targetRevision: main
     path: k8s
     directory:
