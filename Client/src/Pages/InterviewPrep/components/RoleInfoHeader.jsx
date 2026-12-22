@@ -1,36 +1,37 @@
 import React from 'react'
 import { BookOpen, Briefcase, Calendar, Clock } from 'lucide-react'
-import { yearsLabel } from '../../../utils/helper'
+import { formatYears, useTranslation } from '../../../i18n/useTranslation'
 
 /** Summary of the session at the top of the Q&A page. */
 const RoleInfoHeader = ({ role, topicsToFocus, experience, questions, description, lastUpdated }) => {
+  const { t } = useTranslation()
   return (
-    <div className="card p-6 sm:p-8">
+    <header className="border-b border-[#DED8E9] pb-6">
       <div className="flex items-start gap-4">
-        <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 sm:flex">
+        <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#454451] to-[#62577F] text-white shadow-[0_8px_20px_-8px_rgba(98,87,127,0.45)] sm:flex">
           <Briefcase className="h-6 w-6" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{role}</h1>
-          <p className="mt-1 text-slate-600">{topicsToFocus}</p>
-          {description && <p className="mt-3 max-w-3xl text-sm leading-relaxed text-slate-500">{description}</p>}
+          <h1 className="text-3xl font-bold tracking-tight text-[#454451] sm:text-4xl">{role}</h1>
+          <p className="mt-1.5 text-sm text-[#777482] sm:text-base">{topicsToFocus}</p>
+          {description && <p className="mt-3 max-w-3xl text-sm leading-relaxed text-[#625F6B]">{description}</p>}
 
           <div className="mt-5 flex flex-wrap gap-2">
-            <span className="badge bg-slate-100 text-slate-700">
-              <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {yearsLabel(experience)}
+            <span className="badge bg-white/80 text-[#62577F] ring-1 ring-[#E5E0EF]">
+              <Clock className="h-3.5 w-3.5 text-[#82779F]" aria-hidden="true" /> {formatYears(t, experience)}
             </span>
-            <span className="badge bg-brand-50 text-brand-700">
-              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" /> {questions} Q&A
+            <span className="badge bg-[#EAE5F4] text-[#62577F]">
+              <BookOpen className="h-3.5 w-3.5" aria-hidden="true" /> {t('dashboard.qaBadge', { count: questions })}
             </span>
             {lastUpdated && (
-              <span className="badge bg-slate-100 text-slate-700">
-                <Calendar className="h-3.5 w-3.5" aria-hidden="true" /> Updated {lastUpdated}
+              <span className="badge bg-white/80 text-[#777482] ring-1 ring-[#E5E0EF]">
+                <Calendar className="h-3.5 w-3.5 text-[#82779F]" aria-hidden="true" /> {t('common.updated', { date: lastUpdated })}
               </span>
             )}
           </div>
         </div>
       </div>
-    </div>
+    </header>
   )
 }
 

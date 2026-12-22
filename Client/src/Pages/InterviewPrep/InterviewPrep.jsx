@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import moment from 'moment';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -16,8 +16,12 @@ import BackLink from '../../components/ui/BackLink';
 import EmptyState from '../../components/ui/EmptyState';
 import Spinner, { PageLoader } from '../../components/ui/Spinner';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
+import { useTranslation } from '../../i18n/useTranslation';
+import { useDynamicTranslation } from '../../i18n/useDynamicTranslation';
+import TranslationStatusBanner from '../../components/ui/TranslationStatusBanner';
 
 const InterviewPrep = () => {
+  const { t } = useTranslation();
   const { sessionId } = useParams();
   const [sessionData, setSessionData] = useState(null);
   const [pageError, setPageError] = useState('');
@@ -27,7 +31,7 @@ const InterviewPrep = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdateLoader, setIsUpdateLoader] = useState(false);
   const [isExplanationLoading, setIsExplanationLoading] = useState(false);
-  useDocumentTitle(sessionData?.role ? `${sessionData.role} · Q&A` : 'Interview Q&A');
+  useDocumentTitle(sessionData?.role ? t('session.pageTitleRole', { role: sessionData.role }) : t('session.pageTitle'));
 
   const fetchSessionDetailsById = async () => {
     try {
@@ -36,8 +40,8 @@ const InterviewPrep = () => {
     } catch (error) {
       setPageError(
         error.response?.status === 404
-          ? "This session doesn't exist or was deleted."
-          : 'Failed to load the session. Please try again later.'
+          ? t('session.notFound')
+          : t('session.loadError')
       );
     } finally {
       setIsLoading(false);
@@ -53,7 +57,7 @@ const InterviewPrep = () => {
       const response = await axiosInstance.post(API_PATHS.AI.GENERATE_EXPLANATION, { question });
       if (response.data) setExplanation(response.data);
     } catch (error) {
-      setExplanationError(error.response?.data?.message || 'Failed to generate an explanation. Please try again.');
+      setExplanationError(error.response?.data?.message || t('session.explainError'));
     } finally {
       setIsExplanationLoading(false);
     }
@@ -64,7 +68,7 @@ const InterviewPrep = () => {
       const response = await axiosInstance.post(API_PATHS.QUESTION.PIN(id));
       if (response.data?.question) fetchSessionDetailsById();
     } catch {
-      toast.error("Couldn't update the pin. Please try again.");
+      toast.error(t('session.pinError'));
     }
   };
 
@@ -82,11 +86,11 @@ const InterviewPrep = () => {
         questions: aiResponse.data,
       });
       if (response.data) {
-        toast.success('Added 10 more questions');
+        toast.success(t('session.addedMoreToast'));
         fetchSessionDetailsById();
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Something went wrong!');
+      toast.error(error.response?.data?.message || t('common.somethingWentWrong'));
     } finally {
       setIsUpdateLoader(false);
     }
@@ -98,8 +102,22 @@ const InterviewPrep = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
 
-  const questions = sessionData?.questions || [];
+  const questions = useMemo(() => sessionData?.questions || [], [sessionData?.questions]);
   const pinnedCount = questions.filter((q) => q?.isPinned).length;
+
+  const sessionTexts = useMemo(() => {
+    const list = [];
+    if (sessionData?.description) list.push(sessionData.description);
+    questions.forEach((q) => {
+      if (q?.question) list.push(q.question);
+      if (q?.answer) list.push(q.answer);
+    });
+    if (explanation?.title) list.push(explanation.title);
+    if (explanation?.explanation) list.push(explanation.explanation);
+    return list;
+  }, [sessionData?.description, questions, explanation?.title, explanation?.explanation]);
+
+  const { tr, isTranslating, translationError, retry } = useDynamicTranslation(sessionTexts);
 
   return (
     <DashboardLayout>
@@ -109,9 +127,9 @@ const InterviewPrep = () => {
         <BackLink />
 
         {isLoading ? (
-          <PageLoader label="Loading session..." />
+          <PageLoader label={t('session.loading')} />
         ) : !sessionData ? (
-          <EmptyState icon={AlertCircle} title="Session unavailable" description={pageError || 'Session not found.'} />
+          <EmptyState icon={AlertCircle} title={t('session.unavailable')} description={pageError || t('session.notFound')} />
         ) : (
           <>
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
@@ -120,16 +138,25 @@ const InterviewPrep = () => {
                 topicsToFocus={sessionData.topicsToFocus || ''}
                 experience={sessionData.experience ?? ''}
                 questions={questions.length}
-                description={sessionData.description || ''}
+                description={sessionData.description ? tr(sessionData.description) : ''}
                 lastUpdated={sessionData.updatedAt ? moment(sessionData.updatedAt).format('DD MMM YYYY') : ''}
               />
             </motion.div>
 
+            <TranslationStatusBanner
+              isTranslating={isTranslating}
+              error={translationError}
+              onRetry={retry}
+              className="mt-5"
+            />
+
             <div className="mb-4 mt-10 flex items-end justify-between">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900">Interview questions</h2>
+                <h2 className="text-lg font-semibold text-slate-900">{t('session.heading')}</h2>
                 <p className="text-sm text-slate-500">
-                  {questions.length} questions{pinnedCount ? ` · ${pinnedCount} pinned` : ''} · click a question to see the answer
+                  {pinnedCount
+                    ? t('session.subheadingPinned', { count: questions.length, pinned: pinnedCount })
+                    : t('session.subheading', { count: questions.length })}
                 </p>
               </div>
             </div>
@@ -145,8 +172,8 @@ const InterviewPrep = () => {
                 >
                   <QuestionCard
                     index={index}
-                    question={data?.question}
-                    answer={data?.answer}
+                    question={tr(data?.question)}
+                    answer={tr(data?.answer)}
                     onLearnMore={() => generateConceptExplanation(data.question)}
                     isPinned={data?.isPinned}
                     onTogglePin={() => toggleQuestionPinStatus(data._id)}
@@ -158,7 +185,7 @@ const InterviewPrep = () => {
             {questions.length > 0 && (
               <div className="mt-8 flex justify-center">
                 <button className="btn-secondary" disabled={isUpdateLoader} onClick={uploadMoreQuestions}>
-                  {isUpdateLoader ? <><Spinner /> Generating...</> : <><Plus className="h-4 w-4" aria-hidden="true" /> Generate 10 more questions</>}
+                  {isUpdateLoader ? <><Spinner /> {t('session.generating')}</> : <><Plus className="h-4 w-4" aria-hidden="true" /> {t('session.generateMore')}</>}
                 </button>
               </div>
             )}
@@ -170,7 +197,7 @@ const InterviewPrep = () => {
       <Drawer
         isOpen={openLearnMoreDrawer}
         onClose={() => setOpenLearnMoreDrawer(false)}
-        title={isExplanationLoading ? 'Generating explanation...' : (explanation?.title || 'Concept explanation')}
+        title={isExplanationLoading ? t('session.generatingExplanation') : (explanation?.title ? tr(explanation.title) : t('session.conceptExplanation'))}
       >
         {isExplanationLoading && <SkeletonLoader />}
         {!isExplanationLoading && explanationError && (
@@ -179,7 +206,7 @@ const InterviewPrep = () => {
             <span>{explanationError}</span>
           </p>
         )}
-        {!isExplanationLoading && explanation && <AIResponsePreview content={explanation?.explanation} />}
+        {!isExplanationLoading && explanation && <AIResponsePreview content={tr(explanation?.explanation)} />}
       </Drawer>
     </DashboardLayout>
   );

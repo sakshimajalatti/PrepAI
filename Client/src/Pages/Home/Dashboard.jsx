@@ -20,51 +20,28 @@ import CreateMockTestForm from './CreateMockTestForm'
 import CreateMockInterviewForm from './CreateMockInterviewForm'
 import Modal from '../../components/Modal'
 import { CARD_BG } from '../../utils/data'
+import { useTranslation } from '../../i18n/useTranslation'
 
-const TABS = {
-  sessions: {
-    label: 'Q&A sessions',
-    noun: 'session',
-    icon: BookOpenCheck,
-    description: 'Role-specific interview questions with model answers and AI explanations.',
-    createLabel: 'New session',
-    emptyTitle: 'No sessions yet',
-    emptyText: 'Create a session for a role and get 10 tailored interview questions with answers.',
-  },
-  tests: {
-    label: 'Mock tests',
-    noun: 'mock test',
-    icon: ListChecks,
-    description: 'Multiple-choice tests with instant scoring and an explanation for every answer.',
-    createLabel: 'New mock test',
-    emptyTitle: 'No mock tests yet',
-    emptyText: 'Generate a 10-question MCQ test on your topics and see where you stand.',
-  },
-  interviews: {
-    label: 'AI interviews',
-    noun: 'AI mock interview',
-    icon: Mic,
-    description: 'Voice interviews: the AI asks, you answer out loud, and you get detailed feedback.',
-    createLabel: 'New AI interview',
-    emptyTitle: 'No AI interviews yet',
-    emptyText: 'Practise speaking your answers in a realistic, one-question-at-a-time interview.',
-  },
+const TAB_CONFIG = {
+  sessions: { icon: BookOpenCheck },
+  tests: { icon: ListChecks },
+  interviews: { icon: Mic },
 }
 
-const LoadMoreButton = ({ info, onLoad }) =>
+const LoadMoreButton = ({ info, onLoad, label }) =>
   info?.hasMore ? (
-    <div className="mt-8 flex justify-center">
+    <div className="mt-10 flex justify-center">
       <button
-        className="rounded-xl border border-[#DCD5EA] bg-white px-5 py-2.5 text-sm font-semibold text-[#62577F] shadow-sm transition hover:bg-[#F0ECF7]"
+        className="btn-secondary px-6"
         onClick={() => onLoad(info.nextCursor)}
       >
-        Load more
+        {label}
       </button>
     </div>
   ) : null
 
 const CardSkeleton = () => (
-  <div className="animate-pulse rounded-2xl border border-[#E5E0EF] bg-white p-5 shadow-sm" aria-hidden="true">
+  <div className="glass-panel animate-pulse p-5" aria-hidden="true">
     <div className="flex gap-4">
       <div className="h-12 w-12 rounded-xl bg-[#EAE5F4]" />
       <div className="flex-1 space-y-2 py-1">
@@ -81,11 +58,42 @@ const CardSkeleton = () => (
 )
 
 const Dashboard = () => {
-  useDocumentTitle('Dashboard')
+  const { t } = useTranslation()
+  useDocumentTitle(t('dashboard.pageTitle'))
   const navigate = useNavigate()
   const { user } = useContext(UserContext)
   const [searchParams, setSearchParams] = useSearchParams()
-  const activeTab = TABS[searchParams.get('tab')] ? searchParams.get('tab') : 'sessions'
+  const activeTab = TAB_CONFIG[searchParams.get('tab')] ? searchParams.get('tab') : 'sessions'
+
+  const tabs = {
+    sessions: {
+      label: t('dashboard.tabs.sessions.label'),
+      noun: t('dashboard.tabs.sessions.noun'),
+      icon: TAB_CONFIG.sessions.icon,
+      description: t('dashboard.tabs.sessions.description'),
+      createLabel: t('dashboard.tabs.sessions.createLabel'),
+      emptyTitle: t('dashboard.tabs.sessions.emptyTitle'),
+      emptyText: t('dashboard.tabs.sessions.emptyText'),
+    },
+    tests: {
+      label: t('dashboard.tabs.tests.label'),
+      noun: t('dashboard.tabs.tests.noun'),
+      icon: TAB_CONFIG.tests.icon,
+      description: t('dashboard.tabs.tests.description'),
+      createLabel: t('dashboard.tabs.tests.createLabel'),
+      emptyTitle: t('dashboard.tabs.tests.emptyTitle'),
+      emptyText: t('dashboard.tabs.tests.emptyText'),
+    },
+    interviews: {
+      label: t('dashboard.tabs.interviews.label'),
+      noun: t('dashboard.tabs.interviews.noun'),
+      icon: TAB_CONFIG.interviews.icon,
+      description: t('dashboard.tabs.interviews.description'),
+      createLabel: t('dashboard.tabs.interviews.createLabel'),
+      emptyTitle: t('dashboard.tabs.interviews.emptyTitle'),
+      emptyText: t('dashboard.tabs.interviews.emptyText'),
+    },
+  }
 
   const [sessions, setSessions] = useState([])
   const [mockTests, setMockTests] = useState([])
@@ -105,7 +113,7 @@ const Dashboard = () => {
     } catch (err) {
       console.error(`Error fetching ${key}`, err)
       if (!cursor) setItems([])
-      toast.error(`Couldn't load your ${TABS[key].label.toLowerCase()}. Please refresh.`)
+      toast.error(t('dashboard.loadError', { type: tabs[key].label.toLowerCase() }))
     } finally {
       setLoading((prev) => ({ ...prev, [key]: false }))
     }
@@ -137,11 +145,11 @@ const Dashboard = () => {
 
     try {
       await axiosInstance.delete(`${deleteUrl}/${item._id}`)
-      toast.success(`Deleted "${item.role}"`)
+      toast.success(t('dashboard.deletedToast', { role: item.role }))
     } catch (err) {
-      console.error(`Error deleting ${TABS[type].noun}:`, err)
+      console.error(`Error deleting ${tabs[type].noun}:`, err)
       setItems(backup)
-      toast.error(`Failed to delete "${item.role}". Please try again.`)
+      toast.error(t('dashboard.deleteError', { role: item.role }))
     }
   }
 
@@ -202,7 +210,7 @@ const Dashboard = () => {
     )
   }
 
-  const tab = TABS[activeTab]
+  const tab = tabs[activeTab]
   const { items } = lists[activeTab]
   const firstName = user?.name?.split(' ')[0]
 
@@ -210,73 +218,21 @@ const Dashboard = () => {
     <DashboardLayout>
       <div className="page">
         {/* Header */}
-        <div className="flex flex-col gap-1">
-          <p className="mb-1 text-sm font-semibold uppercase tracking-wider text-[#82779F]">
-            Your workspace
-          </p>
-          <h1 className="text-2xl font-bold tracking-tight text-[#454451] sm:text-3xl">
-            Welcome back{firstName ? `, ${firstName}` : ''}
-          </h1>
-          <p className="text-sm text-[#777482]">
-            Pick up where you left off, or start a new practice round.
-          </p>
-        </div>
-
-        {/* Overview cards */}
-        <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-          {Object.entries(TABS).map(([key, t]) => {
-            const Icon = t.icon
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                className={`group flex items-center gap-4 rounded-2xl border bg-white p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
-                  activeTab === key
-                    ? 'border-[#B9ADD6] ring-2 ring-[#E5DFF0]'
-                    : 'border-[#E5E0EF] hover:border-[#C9BEDF]'
-                }`}
-              >
-                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                  activeTab === key
-                    ? 'bg-[#EAE5F4] text-[#62577F]'
-                    : 'bg-[#F4F1FA] text-[#82779F] group-hover:bg-[#EAE5F4]'
-                }`}>
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <span>
-                  <span className="block text-2xl font-bold text-[#454451]">
-                    {countLabel(key)}
-                  </span>
-                  <span className="block text-sm text-[#777482]">{t.label}</span>
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Tabs and create button */}
-        <div className="mt-9 flex flex-col gap-4 border-b border-[#DED8E9] sm:flex-row sm:items-end sm:justify-between">
-          <nav className="-mb-px flex gap-6 overflow-x-auto" role="tablist" aria-label="Practice type">
-            {Object.entries(TABS).map(([key, t]) => (
-              <button
-                key={key}
-                role="tab"
-                aria-selected={activeTab === key}
-                onClick={() => setTab(key)}
-                className={`whitespace-nowrap border-b-2 pb-3 text-sm font-semibold transition-colors ${
-                  activeTab === key
-                    ? 'border-[#82779F] text-[#62577F]'
-                    : 'border-transparent text-[#898594] hover:border-[#C9BEDF] hover:text-[#454451]'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </nav>
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-[#82779F]">
+              {t('dashboard.eyebrow')}
+            </p>
+            <h1 className="text-3xl font-bold tracking-tight text-[#454451] sm:text-4xl">
+              {firstName ? t('dashboard.welcomeName', { name: firstName }) : t('dashboard.welcome')}
+            </h1>
+            <p className="mt-1.5 max-w-xl text-sm text-[#777482]">
+              {t('dashboard.subtitle')}
+            </p>
+          </div>
 
           <button
-            className="mb-3 flex w-fit items-center gap-2 rounded-xl bg-[#454451] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#625D75] hover:shadow-md"
+            className="btn-primary w-fit shrink-0 px-5 py-2.5"
             onClick={() => setCreateModal(activeTab)}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -284,10 +240,48 @@ const Dashboard = () => {
           </button>
         </div>
 
-        <p className="mt-4 text-sm text-[#777482]">{tab.description}</p>
+        {/* Unified segmented switcher (replaces duplicate stat cards + tab bar) */}
+        <div className="mt-8 flex flex-col gap-3 border-b border-[#DED8E9] pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            className="inline-flex w-full gap-1.5 overflow-x-auto rounded-2xl border border-[#E5E0EF] bg-white/65 p-1.5 shadow-xs backdrop-blur-md sm:w-fit"
+            role="tablist"
+            aria-label={t('dashboard.practiceTypeAria')}
+          >
+            {Object.entries(tabs).map(([key, tb]) => {
+              const Icon = tb.icon
+              const isActive = activeTab === key
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setTab(key)}
+                  className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-200 ${
+                    isActive
+                      ? 'bg-[#62577F] text-white shadow-[0_6px_16px_-6px_rgba(98,87,127,0.5)]'
+                      : 'text-[#777482] hover:bg-[#F1EDF7] hover:text-[#454451]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <span className="whitespace-nowrap">{tb.label}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${
+                      isActive ? 'bg-white/20 text-white' : 'bg-[#EAE5F4] text-[#62577F]'
+                    }`}
+                  >
+                    {countLabel(key)}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+          <p className="text-sm text-[#777482] sm:text-right">{tab.description}</p>
+        </div>
 
         {/* Practice cards */}
-        <div role="tabpanel" className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div role="tabpanel" className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {loading[activeTab] ? (
             [0, 1, 2].map((i) => <CardSkeleton key={i} />)
           ) : items.length > 0 ? (
@@ -308,7 +302,7 @@ const Dashboard = () => {
               description={tab.emptyText}
               action={
                 <button
-                  className="flex items-center gap-2 rounded-xl bg-[#454451] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#625D75]"
+                  className="btn-primary px-5 py-2.5"
                   onClick={() => setCreateModal(activeTab)}
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
@@ -319,27 +313,27 @@ const Dashboard = () => {
           )}
         </div>
 
-        <LoadMoreButton info={pageInfo[activeTab]} onLoad={lists[activeTab].fetch} />
+        <LoadMoreButton info={pageInfo[activeTab]} onLoad={lists[activeTab].fetch} label={t('dashboard.loadMore')} />
       </div>
 
       {/* Delete confirmation */}
       <ConfirmationModal
         isOpen={openDeleteAlert.open}
-        title={`Delete ${TABS[openDeleteAlert.type]?.noun}?`}
-        message={`"${openDeleteAlert.data?.role}" and all of its content will be permanently deleted. This can't be undone.`}
-        confirmLabel="Delete"
+        title={t('dashboard.deleteTitle', { noun: tabs[openDeleteAlert.type]?.noun || '' })}
+        message={t('dashboard.deleteMessage', { role: openDeleteAlert.data?.role || '' })}
+        confirmLabel={t('common.delete')}
         onConfirm={deleteItem}
         onCancel={() => setOpenDeleteAlert({ open: false, data: null, type: activeTab })}
       />
 
       {/* Create modals */}
-      <Modal isOpen={createModal === 'sessions'} onClose={() => setCreateModal(null)} hideHeader size="lg" title="New session">
+      <Modal isOpen={createModal === 'sessions'} onClose={() => setCreateModal(null)} hideHeader size="lg" title={tabs.sessions.createLabel}>
         <CreateSessionForm onClose={() => { setCreateModal(null); fetchAllSessions() }} />
       </Modal>
-      <Modal isOpen={createModal === 'tests'} onClose={() => setCreateModal(null)} hideHeader size="lg" title="New mock test">
+      <Modal isOpen={createModal === 'tests'} onClose={() => setCreateModal(null)} hideHeader size="lg" title={tabs.tests.createLabel}>
         <CreateMockTestForm onClose={() => { setCreateModal(null); fetchAllMockTests() }} />
       </Modal>
-      <Modal isOpen={createModal === 'interviews'} onClose={() => setCreateModal(null)} hideHeader size="lg" title="New AI interview">
+      <Modal isOpen={createModal === 'interviews'} onClose={() => setCreateModal(null)} hideHeader size="lg" title={tabs.interviews.createLabel}>
         <CreateMockInterviewForm onClose={() => { setCreateModal(null); fetchAllMockInterviews() }} />
       </Modal>
     </DashboardLayout>

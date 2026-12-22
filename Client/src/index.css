@@ -37,32 +37,58 @@
     }
 
     body {
-        @apply bg-slate-50 text-slate-800;
+        @apply text-[#454451];
+        background-color: #f4f1fa;
         overflow-x: hidden;
     }
 
     /* Visible focus ring for keyboard users only (not on mouse click). */
     :focus-visible {
-        @apply outline-2 outline-offset-2 outline-brand-500;
+        @apply outline-2 outline-offset-2 outline-[#82779F];
     }
+}
+
+/* Soft, static ambient gradient mesh using the original Prep AI lavender-plum palette. */
+.prep-ambient-bg {
+    background:
+        radial-gradient(ellipse 60% 45% at 10% -5%, rgba(201, 189, 227, 0.35), transparent 65%),
+        radial-gradient(ellipse 50% 40% at 92% 4%, rgba(185, 173, 214, 0.28), transparent 60%),
+        radial-gradient(ellipse 45% 45% at 50% 100%, rgba(208, 201, 227, 0.25), transparent 65%),
+        linear-gradient(180deg, #f8f6fc 0%, #f4f1fa 100%);
 }
 
 @layer components {
     .btn-primary {
-        @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 bg-brand-600 text-white shadow-sm hover:bg-brand-700;
+        @apply inline-flex items-center justify-center gap-2 rounded-xl px-4.5 py-2.5 text-sm font-semibold transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 text-white shadow-[0_6px_18px_-6px_rgba(98,87,127,0.45)] hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-8px_rgba(69,68,81,0.55)] active:translate-y-0;
+        background-image: linear-gradient(135deg, #454451 0%, #62577f 100%);
     }
     .btn-secondary {
-        @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50;
+        @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 border border-[#DCD5EA] bg-white/80 backdrop-blur-sm text-[#62577F] shadow-xs hover:bg-[#F0ECF7] hover:border-[#B9ADD6];
     }
     .btn-ghost {
-        @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+        @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 text-[#777482] hover:bg-[#EAE5F4]/80 hover:text-[#454451];
     }
     .btn-danger {
-        @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 bg-rose-600 text-white shadow-sm hover:bg-rose-700;
+        @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 bg-gradient-to-br from-rose-500 to-rose-600 text-white shadow-[0_6px_18px_-6px_rgba(225,29,72,0.5)] hover:-translate-y-0.5;
     }
 
     .card {
-        @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+        @apply rounded-2xl border border-[#E5E0EF]/90 bg-white/75 backdrop-blur-md shadow-[0_8px_30px_-14px_rgba(98,87,127,0.14)];
+    }
+
+    .glass-panel {
+        @apply rounded-2xl border border-white/80 bg-white/65 backdrop-blur-xl shadow-[0_12px_36px_-18px_rgba(98,87,127,0.18)];
+    }
+
+    .section-divider {
+        @apply border-t border-[#DED8E9]/80;
+    }
+
+    .text-gradient {
+        background-image: linear-gradient(135deg, #454451 0%, #62577f 60%, #82779f 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
     }
 
     .badge {
@@ -70,7 +96,7 @@
     }
 
     .field {
-        @apply flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2.5 shadow-sm transition focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100;
+        @apply flex items-center rounded-xl border border-[#DCD5EA] bg-white/85 px-3.5 py-2.5 shadow-2xs transition focus-within:border-[#82779F] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#EAE5F4];
     }
 
     .page {

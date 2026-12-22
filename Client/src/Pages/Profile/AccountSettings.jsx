@@ -3,6 +3,7 @@ import React, { useContext } from 'react';
 import { Link } from 'react-router-dom';
 import {
     ArrowLeft,
+    Globe,
     UserRound,
     Mail,
     ShieldCheck,
@@ -12,10 +13,13 @@ import {
 
 import { UserContext } from '../../context/user-context';
 import DashboardLayout from '../../components/Layouts/DashboardLayout';
+import WebsiteLanguageSelector from '../../components/ui/WebsiteLanguageSelector';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
+import { useTranslation } from '../../i18n/useTranslation';
 
 const AccountSettings = () => {
-    useDocumentTitle('Account Settings');
+    const { t } = useTranslation();
+    useDocumentTitle(t('settings.pageTitle'));
 
     const { user } = useContext(UserContext);
 
@@ -29,22 +33,41 @@ const AccountSettings = () => {
                     className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-[#82779F] hover:text-[#62577F]"
                 >
                     <ArrowLeft className="h-4 w-4" />
-                    Back to Dashboard
+                    {t('common.backToDashboard')}
                 </Link>
 
                 <div className="mb-7">
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#82779F]">
-                        Manage your account
+                        {t('settings.eyebrow')}
                     </p>
                     <h1 className="mt-2 text-3xl font-bold text-[#454451]">
-                        Account Settings
+                        {t('settings.title')}
                     </h1>
                     <p className="mt-2 text-sm text-[#777482]">
-                        View your account details and security information.
+                        {t('settings.subtitle')}
                     </p>
                 </div>
 
                 <div className="space-y-5">
+
+                    {/* Website Language Preferences */}
+                    <section className="rounded-2xl border border-[#E5E0EF] bg-white p-6 shadow-sm sm:p-8">
+                        <div className="mb-5 flex items-center gap-3">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F1EDF7] text-[#62577F]">
+                                <Globe className="h-5 w-5" />
+                            </div>
+                            <div>
+                                <h2 className="font-bold text-[#454451]">
+                                    {t('settings.preferencesTitle')}
+                                </h2>
+                                <p className="text-xs text-[#777482]">
+                                    {t('settings.preferencesSubtitle')}
+                                </p>
+                            </div>
+                        </div>
+
+                        <WebsiteLanguageSelector variant="settings" />
+                    </section>
 
                     {/* Account Information */}
                     <section className="rounded-2xl border border-[#E5E0EF] bg-white p-6 shadow-sm sm:p-8">
@@ -54,10 +77,10 @@ const AccountSettings = () => {
                             </div>
                             <div>
                                 <h2 className="font-bold text-[#454451]">
-                                    Account Information
+                                    {t('settings.accountInfoTitle')}
                                 </h2>
                                 <p className="text-xs text-[#777482]">
-                                    Your registered account details
+                                    {t('settings.accountInfoSubtitle')}
                                 </p>
                             </div>
                         </div>
@@ -65,9 +88,9 @@ const AccountSettings = () => {
                         <div className="divide-y divide-[#EDE9F3]">
                             <div className="flex items-center justify-between gap-4 py-4">
                                 <div>
-                                    <p className="text-xs text-[#82779F]">Full Name</p>
+                                    <p className="text-xs text-[#82779F]">{t('settings.fullName')}</p>
                                     <p className="mt-1 text-sm font-semibold text-[#454451]">
-                                        {user.name || 'Not provided'}
+                                        {user.name || t('common.notProvided')}
                                     </p>
                                 </div>
                                 <UserRound className="h-5 w-5 text-[#A69BBB]" />
@@ -75,9 +98,9 @@ const AccountSettings = () => {
 
                             <div className="flex items-center justify-between gap-4 py-4">
                                 <div className="min-w-0">
-                                    <p className="text-xs text-[#82779F]">Email Address</p>
+                                    <p className="text-xs text-[#82779F]">{t('settings.emailAddress')}</p>
                                     <p className="mt-1 break-all text-sm font-semibold text-[#454451]">
-                                        {user.email || 'Not provided'}
+                                        {user.email || t('common.notProvided')}
                                     </p>
                                 </div>
                                 <Mail className="h-5 w-5 shrink-0 text-[#A69BBB]" />
@@ -88,7 +111,7 @@ const AccountSettings = () => {
                             to="/my-profile"
                             className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#62577F] hover:text-[#454451]"
                         >
-                            View My Profile
+                            {t('settings.viewMyProfile')}
                             <ChevronRight className="h-4 w-4" />
                         </Link>
                     </section>
@@ -101,10 +124,10 @@ const AccountSettings = () => {
                             </div>
                             <div>
                                 <h2 className="font-bold text-[#454451]">
-                                    Security & Privacy
+                                    {t('settings.securityTitle')}
                                 </h2>
                                 <p className="text-xs text-[#777482]">
-                                    Information about your account security
+                                    {t('settings.securitySubtitle')}
                                 </p>
                             </div>
                         </div>
@@ -113,18 +136,16 @@ const AccountSettings = () => {
                             <LockKeyhole className="mt-0.5 h-5 w-5 shrink-0 text-[#82779F]" />
                             <div>
                                 <p className="text-sm font-semibold text-[#454451]">
-                                    Account Authentication
+                                    {t('settings.authTitle')}
                                 </p>
                                 <p className="mt-1 text-xs leading-5 text-[#777482]">
-                                    Your PrepAI account uses the existing authentication
-                                    system to manage your login session.
+                                    {t('settings.authDesc')}
                                 </p>
                             </div>
                         </div>
 
                         <p className="mt-4 text-xs leading-5 text-[#898592]">
-                            Password changes and other security controls are not
-                            available on this page yet.
+                            {t('settings.securityNote')}
                         </p>
                     </section>
 

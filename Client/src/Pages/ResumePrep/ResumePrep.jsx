@@ -19,19 +19,21 @@ import ResumeUploadSection from './components/ResumeUploadSection'
 import JobPreferenceSection from './components/JobPreferenceSection'
 import SkillGapSection from './components/SkillGapSection'
 import PersonalizedPrepSection from './components/PersonalizedPrepSection'
+import { useTranslation } from '../../i18n/useTranslation'
 
-const STEPS = [
-  { id: 'resume', label: 'Resume Upload', icon: FileText },
-  { id: 'role', label: 'Job Role & Skills', icon: Briefcase },
-  { id: 'gap', label: 'Skill Gap Analysis', icon: Target },
-  { id: 'prep', label: 'Personalized Prep', icon: Sparkles },
+const STEP_IDS = [
+  { id: 'resume', icon: FileText },
+  { id: 'role', icon: Briefcase },
+  { id: 'gap', icon: Target },
+  { id: 'prep', icon: Sparkles },
 ]
 
 const ResumePrep = () => {
-  useDocumentTitle('Resume & Skill Prep')
+  const { t } = useTranslation()
+  useDocumentTitle(t('resume.pageTitle'))
   const [searchParams, setSearchParams] = useSearchParams()
   const rawStep = searchParams.get('step')
-  const activeStep = STEPS.some((s) => s.id === rawStep) ? rawStep : 'resume'
+  const activeStep = STEP_IDS.some((s) => s.id === rawStep) ? rawStep : 'resume'
 
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -61,7 +63,7 @@ const ResumePrep = () => {
         })
       }
     } catch (err) {
-      const message = err.response?.data?.message || 'Unable to load your resume workspace.'
+      const message = err.response?.data?.message || t('resume.loadError')
       setLoadError(message)
       toast.error(message)
     } finally {
@@ -136,22 +138,24 @@ const ResumePrep = () => {
         <BackLink />
 
         {/* Page Header */}
-        <div className="mb-2 flex flex-col gap-2">
+        <header className="mb-2 flex flex-col gap-1.5">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#82779F]">
-            Career preparation workspace
+            {t('resume.eyebrow')}
           </p>
-          <h1 className="text-2xl font-bold tracking-tight text-[#454451] sm:text-3xl">
-            Resume & Skill Gap Prep
+          <h1 className="text-3xl font-bold tracking-tight text-[#454451] sm:text-4xl">
+            {t('resume.title')}
           </h1>
           <p className="max-w-3xl text-sm leading-6 text-[#777482]">
-            Upload your resume, match it against your target role with AI,
-            close skill gaps, and practice personalized interview questions.
+            {t('resume.subtitle')}
           </p>
-        </div>
+        </header>
 
-        {/* Step Navigation */}
-        <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((step, idx) => {
+        {/* Sleek Horizontal Stepper */}
+        <nav
+          aria-label={t('resume.title')}
+          className="mt-7 flex gap-2 overflow-x-auto border-b border-[#DED8E9] pb-4"
+        >
+          {STEP_IDS.map((step, idx) => {
             const Icon = step.icon
             const isActive = activeStep === step.id
             const isDone = completionMap[step.id]
@@ -162,49 +166,51 @@ const ResumePrep = () => {
                 type="button"
                 onClick={() => goToStep(step.id)}
                 aria-current={isActive ? 'step' : undefined}
-                className={`flex cursor-pointer items-center gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                className={`flex shrink-0 cursor-pointer items-center gap-3 rounded-full px-4 py-2 text-left transition-all duration-200 sm:flex-1 ${
                   isActive
-                    ? 'border-[#B9ADD6] bg-[#F8F6FC] ring-2 ring-[#E5DFF0]'
-                    : 'border-[#E5E0EF] hover:border-[#C9BEDF]'
+                    ? 'bg-[#62577F] text-white shadow-[0_8px_20px_-8px_rgba(98,87,127,0.5)]'
+                    : isDone
+                      ? 'bg-emerald-500/10 text-emerald-800 hover:bg-emerald-500/15'
+                      : 'bg-white/65 text-[#777482] hover:bg-white/90 hover:text-[#454451]'
                 }`}
               >
                 <span
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                     isActive
-                      ? 'bg-[#62577F] text-white'
+                      ? 'bg-white/20 text-white'
                       : isDone
-                        ? 'bg-[#E8F5ED] text-[#39845B]'
+                        ? 'bg-emerald-500/20 text-emerald-700'
                         : 'bg-[#F1EDF7] text-[#82779F]'
                   }`}
                 >
                   {isDone && !isActive ? (
-                    <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   ) : (
-                    <Icon className="h-5 w-5" aria-hidden="true" />
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
                 </span>
 
                 <div className="min-w-0">
-                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#A09BAA]">
-                    Step {idx + 1}
-                  </span>
                   <span
-                    className={`block truncate text-sm font-semibold ${
-                      isActive ? 'text-[#62577F]' : 'text-[#454451]'
+                    className={`block text-[10px] font-semibold uppercase tracking-wider ${
+                      isActive ? 'text-white/75' : 'text-[#A09BAA]'
                     }`}
                   >
-                    {step.label}
+                    {t('resume.stepLabel', { num: idx + 1 })}
+                  </span>
+                  <span className="block truncate text-sm font-semibold">
+                    {t(`resume.steps.${step.id}`)}
                   </span>
                 </div>
               </button>
             )
           })}
-        </div>
+        </nav>
 
         {/* Active Step Content */}
         <div className="mt-7">
           {loading ? (
-            <PageLoader label="Loading resume workspace..." />
+            <PageLoader label={t('resume.loadingWorkspace')} />
           ) : loadError ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E5E0EF] bg-white px-6 py-12 text-center shadow-sm">
               <p className="text-sm font-medium text-rose-700">{loadError}</p>
@@ -213,7 +219,7 @@ const ResumePrep = () => {
                 className="mt-4 rounded-xl border border-[#DCD5EA] bg-white px-5 py-2.5 text-sm font-semibold text-[#62577F] transition hover:bg-[#F1EDF7]"
                 onClick={fetchMyResume}
               >
-                Retry
+                {t('common.retry')}
               </button>
             </div>
           ) : activeStep === 'resume' ? (

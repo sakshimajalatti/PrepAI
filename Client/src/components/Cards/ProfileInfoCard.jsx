@@ -7,9 +7,11 @@ import { UserContext } from '../../context/user-context';
 import axiosInstance from '../../utils/axiosInstance';
 import { API_PATHS } from '../../utils/apiPath';
 import Avatar from '../ui/Avatar';
+import { useTranslation } from '../../i18n/useTranslation';
 
 const ProfileInfoCard = () => {
     const { user, clearUser } = useContext(UserContext);
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef(null);
@@ -55,7 +57,7 @@ const ProfileInfoCard = () => {
                 onClick={() => setIsOpen((prev) => !prev)}
                 className="flex items-center gap-2 rounded-xl px-2 py-1.5 transition hover:bg-[#F1EDF7]"
                 aria-expanded={isOpen}
-                aria-label="Open profile menu"
+                aria-label={t('nav.openProfileMenu')}
             >
                 <Avatar
                     imageUrl={user.profileImageUrl}
@@ -89,7 +91,7 @@ const ProfileInfoCard = () => {
                             className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#454451] transition hover:bg-[#F1EDF7]"
                         >
                             <UserRound size={18} className="text-[#82779F]" />
-                            My Profile
+                            {t('nav.myProfile')}
                         </Link>
 
                         <Link
@@ -98,7 +100,7 @@ const ProfileInfoCard = () => {
                             className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#454451] transition hover:bg-[#F1EDF7]"
                         >
                             <Settings size={18} className="text-[#82779F]" />
-                            Account Settings
+                            {t('nav.accountSettings')}
                         </Link>
 
                         <div className="my-2 border-t border-[#EAE5F0]" />
@@ -109,7 +111,7 @@ const ProfileInfoCard = () => {
                             className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-red-600 transition hover:bg-red-50"
                         >
                             <LogOut size={18} />
-                            Logout
+                            {t('nav.logout')}
                         </button>
                     </div>
                 </div>

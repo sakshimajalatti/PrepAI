@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
   AlertCircle,
@@ -13,6 +13,9 @@ import {
 import axiosInstance from '../../../utils/axiosInstance'
 import { API_PATHS } from '../../../utils/apiPath'
 import Spinner from '../../../components/ui/Spinner'
+import { useTranslation } from '../../../i18n/useTranslation'
+import { useDynamicTranslation } from '../../../i18n/useDynamicTranslation'
+import TranslationStatusBanner from '../../../components/ui/TranslationStatusBanner'
 
 const ROLE_SUGGESTIONS = [
   'Frontend Developer',
@@ -26,16 +29,16 @@ const ROLE_SUGGESTIONS = [
 ]
 
 const EXPERIENCE_LEVELS = [
-  { value: 'Fresher (0 years)', label: 'Fresher (0 yrs)' },
-  { value: '0-2 years', label: '0–2 years' },
-  { value: '2-5 years', label: '2–5 years' },
-  { value: '5+ years', label: '5+ years' },
+  { value: 'Fresher (0 years)', labelKey: 'resume.role.expFresher' },
+  { value: '0-2 years', labelKey: 'resume.role.exp0to2' },
+  { value: '2-5 years', labelKey: 'resume.role.exp2to5' },
+  { value: '5+ years', labelKey: 'resume.role.exp5plus' },
 ]
 
 const CATEGORY_META = {
-  technical: { label: 'Technical Skills' },
-  tool: { label: 'Tools & Technologies' },
-  concept: { label: 'Core Concepts' },
+  technical: { labelKey: 'resume.role.catTechnical' },
+  tool: { labelKey: 'resume.role.catTool' },
+  concept: { labelKey: 'resume.role.catConcept' },
 }
 
 const IMPORTANCE_DOT = {
@@ -50,6 +53,7 @@ const JobPreferenceSection = ({
   onPreferenceChange,
   onNext,
 }) => {
+  const { t } = useTranslation()
   const [role, setRole] = useState(preference?.role || '')
   const [experienceLevel, setExperienceLevel] = useState(
     preference?.experienceLevel || '0-2 years'
@@ -81,7 +85,7 @@ const JobPreferenceSection = ({
     const trimmedRole = role.trim()
 
     if (!trimmedRole) {
-      setError('Please enter or select your desired job role.')
+      setError(t('resume.role.roleRequired'))
       return
     }
 
@@ -114,11 +118,11 @@ const JobPreferenceSection = ({
         updatedAt: new Date().toISOString(),
       })
 
-      toast.success(`Recommended ${nextRec.length} skills for ${trimmedRole}`)
+      toast.success(t('resume.role.recommendSuccess', { count: nextRec.length, role: trimmedRole }))
     } catch (err) {
       const message =
         err.response?.data?.message ||
-        'Could not generate skill recommendations. Please try again.'
+        t('resume.role.recommendError')
 
       setError(message)
       toast.error(message)
@@ -152,12 +156,12 @@ const JobPreferenceSection = ({
     if (!cleaned) return
 
     if (cleaned.length > 80) {
-      toast.error('Skill name must be 80 characters or fewer.')
+      toast.error(t('resume.role.skillTooLong'))
       return
     }
 
     if (isSelected(cleaned)) {
-      toast('That skill is already in your list.')
+      toast(t('resume.role.skillExists'))
       setCustomSkill('')
       return
     }
@@ -203,13 +207,13 @@ const JobPreferenceSection = ({
 
       toast.success(
         resume
-          ? 'Job preferences & skills saved.'
-          : 'Skills updated for this session.'
+          ? t('resume.role.savedToast')
+          : t('resume.role.sessionToast')
       )
     } catch (err) {
       const message =
         err.response?.data?.message ||
-        'Failed to save skill preferences.'
+        t('resume.role.saveError')
 
       setError(message)
       toast.error(message)
@@ -217,6 +221,17 @@ const JobPreferenceSection = ({
       setSaving(false)
     }
   }
+
+  const roleTexts = useMemo(() => {
+    const list = []
+    if (roleSummary) list.push(roleSummary)
+    recommendedSkills.forEach((s) => {
+      if (s?.reason) list.push(s.reason)
+    })
+    return list
+  }, [roleSummary, recommendedSkills])
+
+  const { tr, isTranslating, translationError, retry } = useDynamicTranslation(roleTexts)
 
   const groupedSkills = ['technical', 'tool', 'concept']
     .map((category) => ({
@@ -251,12 +266,11 @@ const JobPreferenceSection = ({
 
           <div>
             <h2 className="text-base font-semibold text-[#454451]">
-              Target Job Role
+              {t('resume.role.title')}
             </h2>
 
             <p className="mt-1 text-sm leading-relaxed text-[#777482]">
-              Choose or enter your desired role. AI will recommend the
-              core technical skills, tools, and concepts employers expect.
+              {t('resume.role.subtitle')}
             </p>
           </div>
         </div>
@@ -268,7 +282,7 @@ const JobPreferenceSection = ({
               htmlFor="target-role-input"
               className="mb-2 block text-xs font-semibold text-[#625F6B]"
             >
-              Desired job role
+              {t('resume.role.desiredRole')}
             </label>
 
             <div className="rounded-xl border border-[#DCD8EB] bg-[#FAF9FC] px-4 py-3 transition-colors focus-within:border-[#82779F] focus-within:ring-2 focus-within:ring-[#EAE5F4]">
@@ -277,7 +291,7 @@ const JobPreferenceSection = ({
                 type="text"
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                placeholder="e.g. Senior Backend Engineer, React Developer..."
+                placeholder={t('resume.role.desiredRolePlaceholder')}
                 className="w-full bg-transparent text-sm text-[#454451] outline-none placeholder:text-[#AAA6B2]"
                 maxLength={120}
               />
@@ -289,7 +303,7 @@ const JobPreferenceSection = ({
               htmlFor="experience-level-select"
               className="mb-2 block text-xs font-semibold text-[#625F6B]"
             >
-              Experience level
+              {t('resume.role.experienceLevel')}
             </label>
 
             <div className="rounded-xl border border-[#DCD8EB] bg-[#FAF9FC] px-4 py-3 transition-colors focus-within:border-[#82779F] focus-within:ring-2 focus-within:ring-[#EAE5F4]">
@@ -304,7 +318,7 @@ const JobPreferenceSection = ({
               >
                 {EXPERIENCE_LEVELS.map((lvl) => (
                   <option key={lvl.value} value={lvl.value}>
-                    {lvl.label}
+                    {t(lvl.labelKey)}
                   </option>
                 ))}
               </select>
@@ -316,7 +330,7 @@ const JobPreferenceSection = ({
 
         <div className="mt-5">
           <p className="mb-2.5 text-xs font-semibold text-[#777482]">
-            Popular job roles
+            {t('resume.role.popularRoles')}
           </p>
 
           <div className="flex flex-wrap gap-2">
@@ -346,12 +360,11 @@ const JobPreferenceSection = ({
 
           {!resume ? (
             <p className="text-xs leading-relaxed text-amber-700">
-              Tip: upload your resume in Step 1 to save your preferences
-              and run skill gap analysis.
+              {t('resume.role.uploadTip')}
             </p>
           ) : (
             <p className="text-xs text-[#777482]">
-              AI recommendations adapt live to your selected role and level.
+              {t('resume.role.adaptTip')}
             </p>
           )}
 
@@ -367,10 +380,10 @@ const JobPreferenceSection = ({
             )}
 
             {loading
-              ? 'Generating recommendations...'
+              ? t('resume.role.generatingBtn')
               : recommendedSkills.length > 0
-                ? 'Refresh AI Skills'
-                : 'Get AI Skill Recommendations'}
+                ? t('resume.role.refreshBtn')
+                : t('resume.role.getBtn')}
           </button>
         </div>
       </form>
@@ -414,6 +427,12 @@ const JobPreferenceSection = ({
 
       {!loading && recommendedSkills.length > 0 && (
         <div className="rounded-2xl border border-[#E5E0EF] bg-white p-5 shadow-sm sm:p-6">
+          <TranslationStatusBanner
+            isTranslating={isTranslating}
+            error={translationError}
+            onRetry={retry}
+            className="mb-4"
+          />
 
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
@@ -423,13 +442,13 @@ const JobPreferenceSection = ({
                 </span>
 
                 <h3 className="text-sm font-semibold text-[#454451]">
-                  Recommended Skills for {preference?.role || role}
+                  {t('resume.role.recommendedHeading', { role: preference?.role || role })}
                 </h3>
               </div>
 
               {roleSummary && (
                 <p className="mt-2 text-xs leading-relaxed text-[#777482]">
-                  {roleSummary}
+                  {tr(roleSummary)}
                 </p>
               )}
             </div>
@@ -437,30 +456,30 @@ const JobPreferenceSection = ({
             <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#777482]">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                Essential
+                {t('resume.role.essential')}
               </span>
 
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-[#82779F]" />
-                Important
+                {t('resume.role.important')}
               </span>
 
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-slate-400" />
-                Nice-to-have
+                {t('resume.role.niceToHave')}
               </span>
             </div>
           </div>
 
           <p className="mt-4 text-xs text-[#9995A3]">
-            Click any tag to select or remove it from your target skill profile.
+            {t('resume.role.clickTagTip')}
           </p>
 
           <div className="mt-6 space-y-6">
             {groupedSkills.map(({ category, meta, items }) => (
               <div key={category}>
                 <p className="mb-3 text-xs font-bold uppercase tracking-wider text-[#82779F]">
-                  {meta.label}
+                  {t(meta.labelKey)}
                 </p>
 
                 <div className="flex flex-wrap gap-2">
@@ -472,7 +491,7 @@ const JobPreferenceSection = ({
                         key={skill.name}
                         type="button"
                         onClick={() => toggleSkill(skill.name)}
-                        title={skill.reason || undefined}
+                        title={skill.reason ? tr(skill.reason) : undefined}
                         aria-pressed={active}
                         className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-medium transition-all ${
                           active
@@ -516,12 +535,11 @@ const JobPreferenceSection = ({
 
           <div>
             <h3 className="text-sm font-semibold text-[#454451]">
-              Your Target Skills ({selectedSkills.length})
+              {t('resume.role.yourTargetSkills', { count: selectedSkills.length })}
             </h3>
 
             <p className="mt-1 text-xs leading-relaxed text-[#777482]">
-              Add custom skills or remove tags you do not want to evaluate
-              against your resume.
+              {t('resume.role.targetSkillsDesc')}
             </p>
           </div>
 
@@ -539,10 +557,10 @@ const JobPreferenceSection = ({
               )}
 
               {saving
-                ? 'Saving...'
+                ? t('common.saving')
                 : dirty
-                  ? 'Save Changes'
-                  : 'Saved'}
+                  ? t('common.saveChanges')
+                  : t('common.saved')}
             </button>
 
             {onNext && (
@@ -555,7 +573,7 @@ const JobPreferenceSection = ({
                 }}
                 disabled={selectedSkills.length === 0 || !resume}
               >
-                Analyze Skill Gap →
+                {t('resume.role.analyzeGapBtn')}
               </button>
             )}
           </div>
@@ -572,7 +590,7 @@ const JobPreferenceSection = ({
               type="text"
               value={customSkill}
               onChange={(e) => setCustomSkill(e.target.value)}
-              placeholder="Add a custom skill (e.g. GraphQL, Kubernetes, System Design)..."
+              placeholder={t('resume.role.customSkillPlaceholder')}
               className="w-full bg-transparent text-sm text-[#454451] outline-none placeholder:text-[#AAA6B2]"
               maxLength={80}
             />
@@ -584,7 +602,7 @@ const JobPreferenceSection = ({
             disabled={!customSkill.trim()}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Add Skill
+            {t('resume.role.addSkillBtn')}
           </button>
         </form>
 
@@ -593,7 +611,7 @@ const JobPreferenceSection = ({
         {selectedSkills.length > 0 ? (
           <div className="mt-5">
             <p className="mb-3 text-xs font-semibold text-[#777482]">
-              SELECTED SKILLS
+              {t('resume.role.selectedSkillsLabel')}
             </p>
 
             <div className="flex flex-wrap gap-2">
@@ -614,7 +632,7 @@ const JobPreferenceSection = ({
                     <button
                       type="button"
                       onClick={() => handleRemoveSkill(name)}
-                      aria-label={`Remove ${name}`}
+                      aria-label={t('resume.role.removeSkillAria', { name })}
                       className="cursor-pointer rounded-full p-0.5 text-[#9995A3] transition-colors hover:bg-[#E5E0EF] hover:text-[#454451]"
                     >
                       <X className="h-3 w-3" aria-hidden="true" />
@@ -626,8 +644,7 @@ const JobPreferenceSection = ({
           </div>
         ) : (
           <p className="mt-5 rounded-xl border border-dashed border-[#DCD8EB] bg-[#FAF9FC] px-4 py-7 text-center text-xs leading-relaxed text-[#9995A3]">
-            No skills selected yet. Enter a job role above and click
-            &ldquo;Get AI Skill Recommendations&rdquo;, or add skills manually.
+            {t('resume.role.emptySkills')}
           </p>
         )}
       </div>

@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -145,7 +145,8 @@ describe('ResumePrep', () => {
     expect(await screen.findByText('Explain your TaskFlow architecture.')).toBeInTheDocument()
     expect(screen.getByText('What is a multi-stage Docker build?')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'advanced' }))
+    const filterGroup = screen.getByRole('group', { name: /filter by difficulty/i })
+    await userEvent.click(within(filterGroup).getByRole('button', { name: 'Advanced' }))
     await waitFor(() => {
       expect(screen.queryByText('Explain your TaskFlow architecture.')).not.toBeInTheDocument()
     })

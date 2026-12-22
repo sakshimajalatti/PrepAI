@@ -51,10 +51,23 @@ const studyMaterialSchema = z.object({
     answers: z.any().optional(),
 });
 
+const translateBatchSchema = z.object({
+    targetLanguage: z.enum(["en", "hi", "kn", "mr", "ta", "te"], {
+        error: "Unsupported target language",
+    }),
+    texts: z
+        .array(z.string().max(4000, "Text item must be at most 4000 characters"), {
+            error: "texts array is required",
+        })
+        .min(1, "At least one text item is required")
+        .max(60, "At most 60 text items per request"),
+});
+
 module.exports = {
     generateQuestionsSchema,
     generateExplanationSchema,
     generateMockSchema,
     mockInterviewFeedbackSchema,
     studyMaterialSchema,
+    translateBatchSchema,
 };

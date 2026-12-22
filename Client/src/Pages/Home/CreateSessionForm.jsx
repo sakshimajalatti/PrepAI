@@ -4,8 +4,10 @@ import { BookOpenCheck } from 'lucide-react';
 import PracticeSetupForm from '../../components/Inputs/PracticeSetupForm';
 import axiosInstance from '../../utils/axiosInstance';
 import { API_PATHS } from '../../utils/apiPath';
+import { useTranslation } from '../../i18n/useTranslation';
 
 const CreateSessionForm = ({ onClose }) => {
+    const { t } = useTranslation();
     const [formData, setFormData] = useState({ role: "", experience: "", topicsToFocus: "", description: "" });
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -18,7 +20,7 @@ const CreateSessionForm = ({ onClose }) => {
         const { role, experience, topicsToFocus } = formData;
 
         if (!role.trim() || !experience || !topicsToFocus.trim()) {
-            setError("Please fill in all required fields.");
+            setError(t('forms.requiredError'));
             return;
         }
 
@@ -44,7 +46,7 @@ const CreateSessionForm = ({ onClose }) => {
                 onClose?.();
             }
         } catch (apiError) {
-            setError(apiError.response?.data?.message || "Something went wrong. Please try again!");
+            setError(apiError.response?.data?.message || t('common.somethingWentWrong'));
         } finally {
             setIsLoading(false);
         }
@@ -53,16 +55,16 @@ const CreateSessionForm = ({ onClose }) => {
     return (
         <PracticeSetupForm
             icon={BookOpenCheck}
-            title="New Q&A session"
-            description="Tell us the role you're preparing for and get 10 tailored questions with model answers."
+            title={t('forms.sessionTitle')}
+            description={t('forms.sessionDesc')}
             formData={formData}
             onChange={handleChange}
             onSubmit={handleCreateSession}
             isLoading={isLoading}
             error={error}
-            submitLabel="Create session"
-            loadingLabel="Generating questions..."
-            extraField={{ key: 'description', label: 'Description (optional)', placeholder: 'Any specific goals for this session' }}
+            submitLabel={t('forms.sessionSubmit')}
+            loadingLabel={t('forms.sessionLoading')}
+            extraField={{ key: 'description', label: t('forms.sessionExtraLabel'), placeholder: t('forms.sessionExtraPlaceholder') }}
         />
     );
 };

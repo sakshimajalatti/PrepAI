@@ -19,25 +19,28 @@ import AIResponsePreview from '../../InterviewPrep/components/AIResponsePreview'
 import Drawer from '../../../components/Drawer'
 import EmptyState from '../../../components/ui/EmptyState'
 import Spinner from '../../../components/ui/Spinner'
+import { useTranslation } from '../../../i18n/useTranslation'
+import { useDynamicTranslation } from '../../../i18n/useDynamicTranslation'
+import TranslationStatusBanner from '../../../components/ui/TranslationStatusBanner'
 
 const CATEGORY_CONFIG = {
   technical: {
-    label: 'Technical',
+    labelKey: 'resume.prep.categories.technical',
     icon: Code2,
     badge: 'bg-[#F0ECF7] text-[#62577F]',
   },
   project_experience: {
-    label: 'Projects & Experience',
+    labelKey: 'resume.prep.categories.project_experience',
     icon: FolderGit2,
     badge: 'bg-[#EDF0F8] text-[#59647F]',
   },
   skill_gap: {
-    label: 'Skill Gaps',
+    labelKey: 'resume.prep.categories.skill_gap',
     icon: Target,
     badge: 'bg-[#F5F0E8] text-[#8A704C]',
   },
   hr_behavioral: {
-    label: 'HR & Behavioral',
+    labelKey: 'resume.prep.categories.hr_behavioral',
     icon: MessageSquare,
     badge: 'bg-[#F1EDF7] text-[#75658F]',
   },
@@ -45,20 +48,20 @@ const CATEGORY_CONFIG = {
 
 const DIFFICULTY_CONFIG = {
   beginner: {
-    label: 'Beginner',
+    labelKey: 'resume.prep.difficulties.beginner',
     badge: 'bg-[#EDF4EF] text-[#55745D]',
   },
   intermediate: {
-    label: 'Intermediate',
+    labelKey: 'resume.prep.difficulties.intermediate',
     badge: 'bg-[#F5F0E8] text-[#8A704C]',
   },
   advanced: {
-    label: 'Advanced',
+    labelKey: 'resume.prep.difficulties.advanced',
     badge: 'bg-[#F7ECEE] text-[#9A6069]',
   },
 }
 
-const PersonalizedQuestionCard = ({ item, index, onExplain }) => {
+const PersonalizedQuestionCard = ({ item, index, onExplain, t, tr }) => {
   const [expanded, setExpanded] = useState(false)
   const answerId = useId()
   const catMeta = CATEGORY_CONFIG[item.category] || CATEGORY_CONFIG.technical
@@ -79,10 +82,10 @@ const PersonalizedQuestionCard = ({ item, index, onExplain }) => {
               Q{index + 1}
             </span>
             <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${catMeta.badge}`}>
-              {catMeta.label}
+              {t(catMeta.labelKey)}
             </span>
             <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${diffMeta.badge}`}>
-              {diffMeta.label}
+              {t(diffMeta.labelKey)}
             </span>
             {item.focusTag && (
               <span className="rounded-full bg-[#F2F1F5] px-2.5 py-1 text-[11px] font-medium text-[#777482]">
@@ -92,12 +95,12 @@ const PersonalizedQuestionCard = ({ item, index, onExplain }) => {
           </div>
 
           <h3 className="text-sm font-semibold leading-relaxed text-[#454451] md:text-base">
-            {item.question}
+            {tr(item.question)}
           </h3>
 
           {item.rationale && (
             <p className="text-xs leading-relaxed text-[#777482]">
-              {item.rationale}
+              {tr(item.rationale)}
             </p>
           )}
         </button>
@@ -112,13 +115,13 @@ const PersonalizedQuestionCard = ({ item, index, onExplain }) => {
             }}
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Explain
+            {t('session.explain')}
           </button>
 
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            aria-label={expanded ? 'Hide model answer' : 'Show model answer'}
+            aria-label={expanded ? t('session.hideAnswer') : t('session.showAnswer')}
             className="cursor-pointer rounded-lg p-2 text-[#A09BAE] transition-colors hover:bg-[#F0ECF7] hover:text-[#62577F]"
           >
             <ChevronDown
@@ -130,7 +133,7 @@ const PersonalizedQuestionCard = ({ item, index, onExplain }) => {
 
       {expanded && (
         <div id={answerId} className="mt-4 border-t border-[#EEEAF4] pt-4">
-          <AIResponsePreview content={item.answer || 'No model answer provided.'} />
+          <AIResponsePreview content={item.answer ? tr(item.answer) : t('resume.prep.noModelAnswer')} />
 
           <button
             type="button"
@@ -138,7 +141,7 @@ const PersonalizedQuestionCard = ({ item, index, onExplain }) => {
             onClick={() => onExplain(item.question)}
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Explain this concept
+            {t('session.explainConcept')}
           </button>
         </div>
       )}
@@ -156,6 +159,7 @@ const PersonalizedPrepSection = ({
   onGoToRole,
 }) => {
   const navigate = useNavigate()
+  const { t } = useTranslation()
 
   const [selectedCategories, setSelectedCategories] = useState([
     'technical',
@@ -189,7 +193,7 @@ const PersonalizedPrepSection = ({
   const toggleItem = (list, setList, value) => {
     if (list.includes(value)) {
       if (list.length === 1) {
-        toast('Select at least one option.')
+        toast(t('resume.prep.selectAtLeastOne'))
         return
       }
       setList(list.filter((x) => x !== value))
@@ -214,11 +218,11 @@ const PersonalizedPrepSection = ({
         throw new Error('Could not create your resume-based interview session.')
       }
 
-      toast.success('Resume-based interview ready!')
+      toast.success(t('resume.prep.interviewCreated'))
       navigate(`/ai-mock-interview/${created._id}`)
     } catch (err) {
       const message =
-        err.response?.data?.message || err.message || 'Failed to start resume-based interview.'
+        err.response?.data?.message || err.message || t('resume.prep.interviewError')
 
       setError(message)
       toast.error(message)
@@ -243,10 +247,10 @@ const PersonalizedPrepSection = ({
       onPrepGenerated(res.data?.personalizedPrep)
       setCategoryFilter('all')
       setDifficultyFilter('all')
-      toast.success('Personalized interview kit generated!')
+      toast.success(t('resume.prep.prepGenerated'))
     } catch (err) {
       const message =
-        err.response?.data?.message || 'Failed to generate personalized questions. Please try again.'
+        err.response?.data?.message || t('resume.prep.prepError')
 
       setError(message)
       toast.error(message)
@@ -269,7 +273,7 @@ const PersonalizedPrepSection = ({
       setExplanation(res.data)
     } catch (err) {
       setExplainError(
-        err.response?.data?.message || 'Unable to generate explanation right now. Please try again.'
+        err.response?.data?.message || t('resume.prep.explainError')
       )
     } finally {
       setExplainLoading(false)
@@ -277,6 +281,21 @@ const PersonalizedPrepSection = ({
   }
 
   const questions = useMemo(() => prep?.questions || [], [prep?.questions])
+
+  const prepTexts = useMemo(() => {
+    const list = []
+    if (prep?.summary) list.push(prep.summary)
+    questions.forEach((q) => {
+      if (q?.question) list.push(q.question)
+      if (q?.rationale) list.push(q.rationale)
+      if (q?.answer) list.push(q.answer)
+    })
+    if (explanation?.title) list.push(explanation.title)
+    if (explanation?.explanation) list.push(explanation.explanation)
+    return list
+  }, [prep?.summary, questions, explanation?.title, explanation?.explanation])
+
+  const { tr, isTranslating, translationError, retry } = useDynamicTranslation(prepTexts)
 
   const filteredQuestions = useMemo(
     () =>
@@ -292,15 +311,15 @@ const PersonalizedPrepSection = ({
     return (
       <EmptyState
         icon={Sparkles}
-        title="Upload your resume first"
-        description="Personalized interview questions are built from your actual projects, experience, and skills."
+        title={t('resume.prep.uploadFirstTitle')}
+        description={t('resume.prep.uploadFirstDesc')}
         action={
           <button
             type="button"
             className="rounded-xl bg-[#625D75] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#454451]"
             onClick={onGoToUpload}
           >
-            Go to Resume Upload
+            {t('resume.gap.goToUpload')}
           </button>
         }
       />
@@ -311,15 +330,15 @@ const PersonalizedPrepSection = ({
     return (
       <EmptyState
         icon={Sparkles}
-        title="Choose your target job role"
-        description="Select your desired role in Step 2 so AI can tailor technical, project, skill-gap, and behavioral questions."
+        title={t('resume.prep.chooseRoleTitle')}
+        description={t('resume.prep.chooseRoleDesc')}
         action={
           <button
             type="button"
             className="rounded-xl bg-[#625D75] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#454451]"
             onClick={onGoToRole}
           >
-            Go to Job Role & Skills
+            {t('resume.gap.goToRole')}
           </button>
         }
       />
@@ -338,24 +357,21 @@ const PersonalizedPrepSection = ({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-base font-semibold text-[#454451]">
-              Personalized Interview Questions
+              {t('resume.prep.title')}
             </h2>
 
             <p className="mt-1 text-sm leading-relaxed text-[#777482]">
-              Tailored for{' '}
-              <strong className="font-semibold text-[#62577F]">
-                {preference.role}
-              </strong>{' '}
-              using your uploaded resume
-              {gapCount > 0
-                ? ` and ${gapCount} identified skill gap${gapCount === 1 ? '' : 's'}`
-                : ''}.
+              {gapCount > 1
+                ? t('resume.prep.tailoredWithGaps', { role: preference.role, count: gapCount })
+                : gapCount === 1
+                  ? t('resume.prep.tailoredWithGapOne', { role: preference.role })
+                  : t('resume.prep.tailoredFor', { role: preference.role })}
             </p>
           </div>
 
           {prep?.generatedAt && (
             <span className="shrink-0 rounded-full bg-[#F0ECF7] px-3 py-1.5 text-xs font-medium text-[#62577F]">
-              Updated {formatDate(prep.generatedAt)}
+              {t('common.updated', { date: formatDate(prep.generatedAt) })}
             </span>
           )}
         </div>
@@ -364,7 +380,7 @@ const PersonalizedPrepSection = ({
         <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2">
           <div>
             <p className="mb-3 text-xs font-bold uppercase tracking-wide text-[#82779F]">
-              Question Categories
+              {t('resume.prep.questionCategories')}
             </p>
 
             <div className="flex flex-wrap gap-2">
@@ -385,7 +401,7 @@ const PersonalizedPrepSection = ({
                     }`}
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    {cfg.label}
+                    {t(cfg.labelKey)}
                   </button>
                 )
               })}
@@ -394,7 +410,7 @@ const PersonalizedPrepSection = ({
 
           <div>
             <p className="mb-3 text-xs font-bold uppercase tracking-wide text-[#82779F]">
-              Difficulty Levels & Count
+              {t('resume.prep.difficultyAndCount')}
             </p>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -413,20 +429,20 @@ const PersonalizedPrepSection = ({
                         : 'border-[#E5E0EF] bg-white text-[#777482] hover:border-[#B9B3D2] hover:bg-[#F8F6FB]'
                     }`}
                   >
-                    {cfg.label}
+                    {t(cfg.labelKey)}
                   </button>
                 )
               })}
 
               <select
-                aria-label="Questions per category"
+                aria-label={t('resume.prep.difficultyAndCount')}
                 value={questionsPerCategory}
                 onChange={(e) => setQuestionsPerCategory(Number(e.target.value))}
                 className="rounded-xl border border-[#E5E0EF] bg-white px-3 py-2 text-xs font-medium text-[#454451] outline-none transition-colors focus:border-[#82779F] focus:ring-2 focus:ring-[#DCD8EB]"
               >
                 {[1, 2, 3, 4, 5].map((n) => (
                   <option key={n} value={n}>
-                    {n} / category
+                    {t('resume.prep.perCategory', { count: n })}
                   </option>
                 ))}
               </select>
@@ -436,14 +452,11 @@ const PersonalizedPrepSection = ({
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#EEEAF4] pt-4">
           <p className="text-xs leading-relaxed text-[#777482]">
-            Total to generate:{' '}
-            <strong className="font-semibold text-[#454451]">
-              {selectedCategories.length * questionsPerCategory} questions
-            </strong>
+            {t('resume.prep.totalToGenerate', { count: selectedCategories.length * questionsPerCategory })}
 
             {!skillGap?.analyzedAt && (
               <span className="ml-1 text-[#9A7950]">
-                (Run Step 3 first for sharper skill-gap questions)
+                {t('resume.prep.runStep3Hint')}
               </span>
             )}
           </p>
@@ -461,10 +474,10 @@ const PersonalizedPrepSection = ({
             )}
 
             {generating
-              ? 'Generating questions...'
+              ? t('resume.prep.generatingBtn')
               : questions.length > 0
-                ? 'Regenerate Questions'
-                : 'Generate Personalized Questions'}
+                ? t('resume.prep.regenerateBtn')
+                : t('resume.prep.generateBtn')}
           </button>
         </div>
       </div>
@@ -507,18 +520,18 @@ const PersonalizedPrepSection = ({
 
             <div>
               <h2 className="text-base font-semibold text-[#454451]">
-                Start Resume-Based Interview
+                {t('resume.prep.startInterviewTitle')}
               </h2>
 
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[#777482]">
-                Launch a live voice interview tailored to your resume, projects, and target skills — with optional real-time upper-body posture and gesture tracking.
+                {t('resume.prep.startInterviewDesc')}
               </p>
             </div>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2.5">
             <select
-              aria-label="Number of interview questions"
+              aria-label={t('resume.prep.interviewCountAria')}
               value={interviewQuestionCount}
               onChange={(e) => setInterviewQuestionCount(Number(e.target.value))}
               disabled={startingInterview}
@@ -526,7 +539,7 @@ const PersonalizedPrepSection = ({
             >
               {[5, 6, 7, 8].map((n) => (
                 <option key={n} value={n}>
-                  {n} questions
+                  {t('resume.prep.questionsOption', { count: n })}
                 </option>
               ))}
             </select>
@@ -544,8 +557,8 @@ const PersonalizedPrepSection = ({
               )}
 
               {startingInterview
-                ? 'Preparing interview...'
-                : 'Start Resume-Based Interview'}
+                ? t('resume.prep.preparingInterview')
+                : t('resume.prep.startInterviewBtn')}
             </button>
           </div>
         </div>
@@ -554,9 +567,14 @@ const PersonalizedPrepSection = ({
       {/* Results + Filter Bar */}
       {!generating && questions.length > 0 && (
         <div className="space-y-4">
+          <TranslationStatusBanner
+            isTranslating={isTranslating}
+            error={translationError}
+            onRetry={retry}
+          />
           {prep.summary && (
             <div className="rounded-xl border border-[#DCD8EB] bg-[#F5F2FA] px-4 py-3 text-sm leading-relaxed text-[#62577F]">
-              {prep.summary}
+              {tr(prep.summary)}
             </div>
           )}
 
@@ -565,7 +583,7 @@ const PersonalizedPrepSection = ({
             <div
               className="flex flex-wrap items-center gap-1.5"
               role="group"
-              aria-label="Filter by category"
+              aria-label={t('resume.prep.filterByCategory')}
             >
               <button
                 type="button"
@@ -576,7 +594,7 @@ const PersonalizedPrepSection = ({
                     : 'bg-white text-[#777482] ring-1 ring-[#E5E0EF] hover:bg-[#F8F6FB]'
                 }`}
               >
-                All ({questions.length})
+                {t('common.all')} ({questions.length})
               </button>
 
               {Object.entries(CATEGORY_CONFIG).map(([key, cfg]) => {
@@ -594,7 +612,7 @@ const PersonalizedPrepSection = ({
                         : 'bg-white text-[#777482] ring-1 ring-[#E5E0EF] hover:bg-[#F8F6FB]'
                     }`}
                   >
-                    {cfg.label} ({count})
+                    {t(cfg.labelKey)} ({count})
                   </button>
                 )
               })}
@@ -603,20 +621,20 @@ const PersonalizedPrepSection = ({
             <div
               className="flex flex-wrap items-center gap-1.5"
               role="group"
-              aria-label="Filter by difficulty"
+              aria-label={t('resume.prep.filterByDifficulty')}
             >
               {['all', 'beginner', 'intermediate', 'advanced'].map((lvl) => (
                 <button
                   key={lvl}
                   type="button"
                   onClick={() => setDifficultyFilter(lvl)}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold capitalize transition-colors ${
+                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                     difficultyFilter === lvl
                       ? 'bg-[#EAE5F4] text-[#62577F]'
                       : 'text-[#777482] hover:bg-[#F0ECF7] hover:text-[#454451]'
                   }`}
                 >
-                  {lvl}
+                  {lvl === 'all' ? t('common.all') : t(`resume.prep.difficulties.${lvl}`)}
                 </button>
               ))}
             </div>
@@ -630,12 +648,14 @@ const PersonalizedPrepSection = ({
                   item={item}
                   index={idx}
                   onExplain={handleExplainConcept}
+                  t={t}
+                  tr={tr}
                 />
               ))}
             </div>
           ) : (
             <div className="rounded-2xl border border-[#E5E0EF] bg-white px-6 py-10 text-center text-sm text-[#777482] shadow-sm">
-              No questions match the selected filters.
+              {t('resume.prep.noMatches')}
             </div>
           )}
         </div>
@@ -645,19 +665,19 @@ const PersonalizedPrepSection = ({
       <Drawer
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        title={explanation?.title || 'AI Concept Explanation'}
+        title={explanation?.title ? tr(explanation.title) : t('resume.prep.aiExplainTitle')}
       >
         {explainLoading ? (
           <div className="flex min-h-[200px] flex-col items-center justify-center gap-2 text-[#777482]">
             <Spinner className="h-6 w-6 text-[#82779F]" />
-            <span className="text-sm">Generating explanation...</span>
+            <span className="text-sm">{t('session.generatingExplanation')}</span>
           </div>
         ) : explainError ? (
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
             {explainError}
           </div>
         ) : explanation ? (
-          <AIResponsePreview content={explanation.explanation} />
+          <AIResponsePreview content={tr(explanation.explanation)} />
         ) : null}
       </Drawer>
     </div>

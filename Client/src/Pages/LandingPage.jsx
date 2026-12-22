@@ -12,8 +12,10 @@ import Login from './Auth/Login';
 import Signup from './Auth/Signup';
 import { UserContext } from '../context/user-context';
 import ProfileInfoCard from '../components/Cards/ProfileInfoCard';
+import WebsiteLanguageSelector from '../components/ui/WebsiteLanguageSelector';
 import Logo from '../components/ui/Logo';
 import useDocumentTitle from '../hooks/useDocumentTitle';
+import { useTranslation } from '../i18n/useTranslation';
 
 const FEATURE_ICONS = {
     qa: Target,
@@ -35,7 +37,7 @@ const fadeUp = {
     visible: { opacity: 1, y: 0 },
 };
 
-const ProductPreview = () => (
+const ProductPreview = ({ t }) => (
     <div className="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-[#E5E1ED] bg-white shadow-2xl shadow-[#49445C]/10">
         <div className="flex items-center gap-2 border-b border-[#EEEAF3] bg-[#F8F7FA] px-5 py-4">
             <span className="h-2.5 w-2.5 rounded-full bg-[#D6CDE9]" />
@@ -50,20 +52,20 @@ const ProductPreview = () => (
             <div className="space-y-3 md:col-span-3">
                 <div className="rounded-2xl border border-[#EAE6F0] bg-white p-5">
                     <p className="text-xs font-semibold uppercase tracking-widest text-[#9B91B4]">
-                        Your practice session
+                        {t('landing.previewSessionLabel')}
                     </p>
-                    <p className="mt-2 text-xl font-bold text-[#393744]">Backend Developer</p>
-                    <p className="mt-1 text-sm text-[#888397]">Node.js · MongoDB · System Design</p>
+                    <p className="mt-2 text-xl font-bold text-[#393744]">{t('landing.previewRole')}</p>
+                    <p className="mt-1 text-sm text-[#888397]">{t('landing.previewTopics')}</p>
                     <div className="mt-4 flex gap-2">
-                        <span className="rounded-full bg-[#F1EFF7] px-3 py-1 text-xs text-[#655D7A]">2 years</span>
-                        <span className="rounded-full bg-[#EAE6F4] px-3 py-1 text-xs text-[#766A9D]">10 Q&A</span>
+                        <span className="rounded-full bg-[#F1EFF7] px-3 py-1 text-xs text-[#655D7A]">{t('landing.previewYears')}</span>
+                        <span className="rounded-full bg-[#EAE6F4] px-3 py-1 text-xs text-[#766A9D]">{t('landing.previewQa')}</span>
                     </div>
                 </div>
 
                 {[
-                    'How does the Node.js event loop work?',
-                    'When would you choose cursor pagination?',
-                    'How would you design a rate limiter?',
+                    t('landing.previewQ1'),
+                    t('landing.previewQ2'),
+                    t('landing.previewQ3'),
                 ].map((q, i) => (
                     <div key={q} className="flex items-start justify-between gap-3 rounded-xl border border-[#EAE6F0] bg-white p-4 transition hover:border-[#BDB3D6]">
                         <p className="text-sm font-medium text-[#514D5E]">
@@ -76,17 +78,17 @@ const ProductPreview = () => (
 
             <div className="rounded-2xl bg-[#454451] p-6 text-white md:col-span-2">
                 <span className="text-xs font-semibold uppercase tracking-widest text-[#C9C0DF]">
-                    AI concept explanation
+                    {t('landing.previewExplainLabel')}
                 </span>
-                <h3 className="mt-4 text-lg font-semibold">The event loop</h3>
+                <h3 className="mt-4 text-lg font-semibold">{t('landing.previewExplainTitle')}</h3>
                 <p className="mt-3 text-sm leading-7 text-[#E1DEE9]">
-                    Understand complex concepts with simple explanations, examples and code snippets tailored to your interview.
+                    {t('landing.previewExplainBody')}
                 </p>
                 <pre className="mt-5 overflow-hidden rounded-xl bg-[#363541] p-4 text-xs leading-6 text-[#D7CDEB]">{`fs.readFile(path, (err, data) => {
   // callback runs later
 });`}</pre>
                 <div className="mt-5 flex items-center gap-2 text-xs text-[#D0C5E8]">
-                    <Sparkles className="h-4 w-4" /> Powered by AI
+                    <Sparkles className="h-4 w-4" /> {t('landing.previewPoweredBy')}
                 </div>
             </div>
         </div>
@@ -94,10 +96,17 @@ const ProductPreview = () => (
 );
 
 const LandingPage = () => {
+    const { t } = useTranslation();
     useDocumentTitle();
     const { user } = useContext(UserContext);
     const navigate = useNavigate();
     const [authModal, setAuthModal] = useState(null);
+
+    const localizedSteps = [
+        { title: t('landing.step1Title'), text: t('landing.step1Text') },
+        { title: t('landing.step2Title'), text: t('landing.step2Text') },
+        { title: t('landing.step3Title'), text: t('landing.step3Text') },
+    ];
 
     const handleCTA = () => (
         user ? navigate('/dashboard') : setAuthModal('signup')
@@ -120,24 +129,26 @@ const LandingPage = () => {
                         <Logo />
 
                         <nav className="hidden items-center gap-10 text-sm font-medium text-[#777383] md:flex">
-                            <a href="#features" className="transition hover:text-[#8B7DAE]">Features</a>
-                            <a href="#how-it-works" className="transition hover:text-[#8B7DAE]">How it works</a>
+                            <a href="#features" className="transition hover:text-[#8B7DAE]">{t('nav.features')}</a>
+                            <a href="#how-it-works" className="transition hover:text-[#8B7DAE]">{t('nav.howItWorks')}</a>
                         </nav>
 
                         {user ? (
-                            <div className="flex items-center gap-3">
-                                <Link to="/dashboard" className="rounded-full bg-[#454451] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#625D70]">
-                                    Dashboard
+                            <div className="flex items-center gap-2 sm:gap-3">
+                                <WebsiteLanguageSelector variant="navbar" />
+                                <Link to="/dashboard" className="hidden rounded-full bg-[#454451] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#625D70] sm:inline-flex">
+                                    {t('nav.dashboard')}
                                 </Link>
                                 <ProfileInfoCard />
                             </div>
                         ) : (
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2 sm:gap-3">
+                                <WebsiteLanguageSelector variant="navbar" />
                                 <button onClick={() => setAuthModal('login')} className="px-3 py-2 text-sm font-medium text-[#625E6D] transition hover:text-[#9585B5]">
-                                    Log in
+                                    {t('nav.login')}
                                 </button>
-                                <button onClick={() => setAuthModal('signup')} className="rounded-full bg-[#A69BBC] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#A69BBC]/20 transition hover:bg-[#8F83A9]">
-                                    Get started
+                                <button onClick={() => setAuthModal('signup')} className="rounded-full bg-[#A69BBC] px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-[#A69BBC]/20 transition hover:bg-[#8F83A9] sm:px-5 sm:py-2.5">
+                                    {t('nav.getStarted')}
                                 </button>
                             </div>
                         )}
@@ -158,32 +169,32 @@ const LandingPage = () => {
                         >
                             <motion.span variants={fadeUp} className="inline-flex items-center gap-2 rounded-full border border-[#DDD6E9] bg-white/80 px-5 py-2 text-xs font-semibold tracking-wide text-[#81749E]">
                                 <Sparkles className="h-4 w-4" />
-                                YOUR AI-POWERED INTERVIEW PARTNER
+                                {t('landing.badge')}
                             </motion.span>
 
                             <motion.h1 variants={fadeUp} className="mx-auto mt-8 max-w-4xl text-5xl font-semibold leading-[1.1] tracking-tight text-[#454451] sm:text-7xl">
-                                Your next big opportunity starts with
-                                <span className="block font-normal italic text-[#988BB5]">being prepared.</span>
+                                {t('landing.heroLine1')}
+                                <span className="block font-normal italic text-[#988BB5]">{t('landing.heroLine2')}</span>
                             </motion.h1>
 
                             <motion.p variants={fadeUp} className="mx-auto mt-7 max-w-2xl text-base leading-8 text-[#777383] sm:text-lg">
-                                Practice smarter, build confidence and walk into every interview knowing you're ready. Your personal AI interview preparation space.
+                                {t('landing.heroSubtitle')}
                             </motion.p>
 
                             <motion.div variants={fadeUp} className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">
                                 <button onClick={handleCTA} className="group inline-flex items-center gap-3 rounded-full bg-[#454451] px-8 py-4 text-sm font-semibold text-white shadow-xl shadow-[#454451]/20 transition hover:-translate-y-1 hover:bg-[#625D70]">
-                                    Start practising
+                                    {t('landing.startPractising')}
                                     <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
                                 </button>
                                 <a href="#how-it-works" className="rounded-full border border-[#D5CFE1] bg-white/70 px-8 py-4 text-sm font-semibold text-[#625D70] transition hover:bg-white">
-                                    Discover how it works
+                                    {t('landing.discoverHow')}
                                 </a>
                             </motion.div>
 
                             <motion.div variants={fadeUp} className="mt-8 flex flex-wrap justify-center gap-x-7 gap-y-3 text-xs font-medium text-[#827C8F]">
-                                {['Personalised questions', 'Instant AI feedback', 'Practice anywhere'].map((t) => (
-                                    <span key={t} className="flex items-center gap-2">
-                                        <CheckCircle2 className="h-4 w-4 text-[#9B8DBA]" /> {t}
+                                {[t('landing.perk1'), t('landing.perk2'), t('landing.perk3')].map((item) => (
+                                    <span key={item} className="flex items-center gap-2">
+                                        <CheckCircle2 className="h-4 w-4 text-[#9B8DBA]" /> {item}
                                     </span>
                                 ))}
                             </motion.div>
@@ -195,7 +206,7 @@ const LandingPage = () => {
                             transition={{ duration: 0.7, delay: 0.35 }}
                             className="relative px-5 pb-24 sm:px-8"
                         >
-                            <ProductPreview />
+                            <ProductPreview t={t} />
                         </motion.div>
                     </section>
 
@@ -205,15 +216,15 @@ const LandingPage = () => {
                             <div className="mb-16 grid gap-6 md:grid-cols-2 md:items-end">
                                 <div>
                                     <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#C8BFDC]">
-                                        Everything you need
+                                        {t('landing.featuresEyebrow')}
                                     </p>
                                     <h2 className="mt-5 max-w-lg text-4xl font-semibold leading-tight sm:text-5xl">
-                                        Optimising talent.
-                                        <span className="block font-normal italic text-[#C5B8DE]">Maximising growth.</span>
+                                        {t('landing.featuresTitle1')}
+                                        <span className="block font-normal italic text-[#C5B8DE]">{t('landing.featuresTitle2')}</span>
                                     </h2>
                                 </div>
                                 <p className="max-w-md text-sm leading-7 text-[#D0CDD8] md:justify-self-end">
-                                    A smarter way to prepare for your future. Explore tools designed to help you learn, practise and perform at your best.
+                                    {t('landing.featuresSubtitle')}
                                 </p>
                             </div>
 
@@ -232,8 +243,8 @@ const LandingPage = () => {
                                             <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#E6E0F0] text-[#84759F] transition group-hover:bg-[#DAD1EA]">
                                                 <Icon className="h-5 w-5" />
                                             </span>
-                                            <h3 className="mt-6 text-lg font-semibold">{feature.title}</h3>
-                                            <p className="mt-3 text-sm leading-7 text-[#777383]">{feature.description}</p>
+                                            <h3 className="mt-6 text-lg font-semibold">{t(`landing.features.${feature.id}Title`)}</h3>
+                                            <p className="mt-3 text-sm leading-7 text-[#777383]">{t(`landing.features.${feature.id}Desc`)}</p>
                                         </motion.div>
                                     );
                                 })}
@@ -247,19 +258,19 @@ const LandingPage = () => {
                             <div className="grid gap-12 md:grid-cols-2 md:items-center">
                                 <div>
                                     <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#9386AE]">
-                                        A simple journey
+                                        {t('landing.howEyebrow')}
                                     </p>
                                     <h2 className="mt-5 text-4xl font-semibold leading-tight text-[#454451] sm:text-5xl">
-                                        From practice
-                                        <span className="block font-normal italic text-[#9C90B7]">to confidence.</span>
+                                        {t('landing.howTitle1')}
+                                        <span className="block font-normal italic text-[#9C90B7]">{t('landing.howTitle2')}</span>
                                     </h2>
                                     <p className="mt-6 max-w-md text-sm leading-8 text-[#777383]">
-                                        Your interview journey doesn't have to feel overwhelming. Take it one step at a time with guidance at every stage.
+                                        {t('landing.howSubtitle')}
                                     </p>
                                 </div>
 
                                 <ol className="space-y-5">
-                                    {STEPS.map((step, i) => (
+                                    {localizedSteps.map((step, i) => (
                                         <li key={step.title} className="flex gap-5 rounded-2xl border border-[#E5E0ED] bg-white p-6 shadow-sm transition hover:shadow-md">
                                             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#EAE5F2] text-lg font-semibold text-[#887BA5]">
                                                 0{i + 1}
@@ -279,16 +290,16 @@ const LandingPage = () => {
                    <section className="bg-transparent px-5 py-24 sm:px-8">
                         <div className="mx-auto max-w-6xl rounded-3xl bg-[#454451] px-7 py-16 text-center text-white sm:px-16 sm:py-20">
                             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#C8BFDC]">
-                                Your future is waiting
+                                {t('landing.ctaEyebrow')}
                             </p>
                             <h2 className="mx-auto mt-5 max-w-2xl text-4xl font-semibold leading-tight sm:text-5xl">
-                                Make your next interview your best one yet.
+                                {t('landing.ctaTitle')}
                             </h2>
                             <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-[#D0CDD8]">
-                                Take the first step towards becoming the candidate you want to be.
+                                {t('landing.ctaSubtitle')}
                             </p>
                             <button onClick={handleCTA} className="mt-9 inline-flex items-center gap-3 rounded-full bg-[#C9C0DB] px-8 py-4 text-sm font-semibold text-[#454451] transition hover:-translate-y-1 hover:bg-white">
-                                {user ? 'Go to dashboard' : 'Get started'}
+                                {user ? t('landing.goToDashboard') : t('nav.getStarted')}
                                 <ArrowRight className="h-4 w-4" />
                             </button>
                         </div>
@@ -300,7 +311,7 @@ const LandingPage = () => {
                     <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 py-8 sm:flex-row sm:px-8">
                         <Logo />
                         <p className="text-xs text-[#918C9D]">
-                            © {new Date().getFullYear()} ProPrep AI. All rights reserved.
+                            {t('landing.footerRights', { year: new Date().getFullYear() })}
                         </p>
                     </div>
                 </footer>
@@ -310,7 +321,7 @@ const LandingPage = () => {
                 isOpen={authModal !== null}
                 onClose={() => setAuthModal(null)}
                 hideHeader
-                title={authModal === 'signup' ? 'Create account' : 'Log in'}
+                title={authModal === 'signup' ? t('auth.signupPageTitle') : t('auth.loginPageTitle')}
             >
                 {authModal === 'login' && <Login setCurrentPage={setAuthModal} />}
                 {authModal === 'signup' && <Signup setCurrentPage={setAuthModal} />}

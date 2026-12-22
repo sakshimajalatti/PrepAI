@@ -1,5 +1,5 @@
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
   Award,
@@ -24,6 +24,9 @@ import { formatDate } from '../../../utils/helper'
 import Modal from '../../../components/Modal'
 import ConfirmationModal from '../../../components/Cards/ConfirmationModal'
 import Spinner from '../../../components/ui/Spinner'
+import { useTranslation } from '../../../i18n/useTranslation'
+import { useDynamicTranslation } from '../../../i18n/useDynamicTranslation'
+import TranslationStatusBanner from '../../../components/ui/TranslationStatusBanner'
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024
 const ALLOWED_EXTENSIONS = ['.pdf', '.docx']
@@ -38,8 +41,8 @@ const formatFileSize = (bytes) => {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
-const validateResumeFile = (file) => {
-  if (!file) return 'Please select a file.'
+const validateResumeFile = (file, t) => {
+  if (!file) return t('resume.upload.selectFile')
 
   const lowerName = (file.name || '').toLowerCase()
   const hasAllowedExt = ALLOWED_EXTENSIONS.some((ext) => lowerName.endsWith(ext))
@@ -49,18 +52,18 @@ const validateResumeFile = (file) => {
     file.type === 'application/octet-stream'
 
   if (!hasAllowedExt || !hasAllowedMime) {
-    return 'Only PDF (.pdf) and Word (.docx) files are supported.'
+    return t('resume.upload.invalidType')
   }
 
-  if (file.size === 0) return 'The selected file is empty.'
+  if (file.size === 0) return t('resume.upload.emptyFile')
   if (file.size > MAX_FILE_SIZE_BYTES) {
-    return 'File is too large. Maximum allowed size is 5 MB.'
+    return t('resume.upload.tooLarge')
   }
 
   return null
 }
 
-const SkillTagList = ({ items, tone = 'slate' }) => {
+const SkillTagList = ({ items, tone = 'slate', emptyText }) => {
   const tones = {
     brand: 'border-[#DCD8EB] bg-[#F0ECF7] text-[#62577F]',
     slate: 'border-[#E8E5ED] bg-[#F7F6F9] text-[#625F6B]',
@@ -70,7 +73,7 @@ const SkillTagList = ({ items, tone = 'slate' }) => {
   if (!items || items.length === 0) {
     return (
       <p className="text-xs italic text-[#9995A3]">
-        None detected in resume.
+        {emptyText}
       </p>
     )
   }
@@ -114,6 +117,7 @@ const ResumeUploadSection = ({
   onResumeDeleted,
   onNext,
 }) => {
+  const { t } = useTranslation()
   const fileInputRef = useRef(null)
 
   const [dragging, setDragging] = useState(false)
@@ -136,7 +140,7 @@ const ResumeUploadSection = ({
   const uploadFile = async (file) => {
     setError('')
 
-    const validationError = validateResumeFile(file)
+    const validationError = validateResumeFile(file, t)
 
     if (validationError) {
       setError(validationError)
@@ -170,13 +174,13 @@ const ResumeUploadSection = ({
 
       toast.success(
         resume
-          ? 'Resume replaced and re-parsed successfully!'
-          : 'Resume uploaded and parsed!'
+          ? t('resume.upload.replacedToast')
+          : t('resume.upload.uploadedToast')
       )
     } catch (err) {
       const message =
         err.response?.data?.message ||
-        'Failed to upload and parse resume. Please try another file.'
+        t('resume.upload.uploadError')
 
       setError(message)
       toast.error(message)
@@ -237,7 +241,7 @@ const ResumeUploadSection = ({
     } catch (err) {
       setPreviewError(
         err.response?.data?.message ||
-        'Unable to load resume preview.'
+        t('resume.upload.previewError')
       )
     } finally {
       setPreviewLoading(false)
@@ -272,7 +276,7 @@ const ResumeUploadSection = ({
 
       URL.revokeObjectURL(url)
     } catch {
-      toast.error('Failed to download resume.')
+      toast.error(t('resume.upload.downloadError'))
     }
   }
 
@@ -292,18 +296,38 @@ const ResumeUploadSection = ({
       setPreviewText('')
       onResumeDeleted()
 
-      toast.success('Resume deleted.')
+      toast.success(t('resume.upload.deletedToast'))
     } catch (err) {
       toast.error(
-        err.response?.data?.message || 'Failed to delete resume.'
+        err.response?.data?.message || t('resume.upload.deleteError')
       )
     } finally {
       setDeleting(false)
     }
   }
 
-  const parsed = resume?.parsedData || {}
+  const parsed = useMemo(() => resume?.parsedData || {}, [resume?.parsedData])
   const isPdf = resume?.mimeType === 'application/pdf'
+
+  // Translate extracted prose (summary, highlights, descriptions, details) while keeping
+  // candidate name, filenames, companies, schools, and technical skill tags intact.
+  const resumeTexts = useMemo(() => {
+    const list = []
+    if (parsed.summary) list.push(parsed.summary)
+    ;(parsed.experience || []).forEach((exp) => {
+      if (Array.isArray(exp.highlights)) list.push(...exp.highlights)
+    })
+    ;(parsed.projects || []).forEach((proj) => {
+      if (proj.description) list.push(proj.description)
+      if (Array.isArray(proj.highlights)) list.push(...proj.highlights)
+    })
+    ;(parsed.education || []).forEach((edu) => {
+      if (edu.details) list.push(edu.details)
+    })
+    return list
+  }, [parsed])
+
+  const { tr, isTranslating, translationError, retry } = useDynamicTranslation(resumeTexts)
 
   return (
     <div className="space-y-6">
@@ -314,7 +338,7 @@ const ResumeUploadSection = ({
         accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         className="hidden"
         onChange={handleFileChange}
-        aria-label="Upload resume file"
+        aria-label={t('resume.upload.uploadAria')}
       />
 
       {/* Upload / Replace Zone */}
@@ -343,14 +367,14 @@ const ResumeUploadSection = ({
 
           <h2 className="text-lg font-semibold text-[#454451]">
             {uploading
-              ? 'Extracting & analyzing your resume...'
-              : 'Upload your resume'}
+              ? t('resume.upload.extractingTitle')
+              : t('resume.upload.uploadTitle')}
           </h2>
 
           <p className="mt-2 max-w-md text-sm leading-relaxed text-[#777482]">
             {uploading
-              ? 'We are reading your PDF/DOCX and extracting education, experience, projects, and skills with AI.'
-              : 'Drag and drop your PDF or DOCX resume here, or browse from your device. Maximum file size 5 MB.'}
+              ? t('resume.upload.extractingDesc')
+              : t('resume.upload.uploadDesc')}
           </p>
 
           {!uploading && (
@@ -360,19 +384,19 @@ const ResumeUploadSection = ({
               onClick={() => fileInputRef.current?.click()}
             >
               <UploadCloud className="h-4 w-4" />
-              Choose PDF or DOCX
+              {t('resume.upload.chooseFile')}
             </button>
           )}
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-xs text-[#9995A3]">
             <span className="flex items-center gap-1">
               <FileText className="h-3.5 w-3.5" />
-              PDF / DOCX
+              {t('resume.upload.formatBadge')}
             </span>
             <span>•</span>
-            <span>Maximum 5 MB</span>
+            <span>{t('resume.upload.maxSizeBadge')}</span>
             <span>•</span>
-            <span>Private upload</span>
+            <span>{t('resume.upload.privateBadge')}</span>
           </div>
         </div>
       ) : (
@@ -404,7 +428,7 @@ const ResumeUploadSection = ({
 
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
                     <CheckCircle2 className="h-3 w-3" />
-                    Parsed
+                    {t('resume.upload.parsed')}
                   </span>
 
                   <span className="rounded-full bg-[#F0ECF7] px-2.5 py-1 text-xs font-medium text-[#62577F]">
@@ -415,7 +439,7 @@ const ResumeUploadSection = ({
                 <p className="mt-1 text-xs text-[#9995A3]">
                   {formatFileSize(resume.fileSize)}
                   {resume.updatedAt
-                    ? ` · Updated ${formatDate(resume.updatedAt)}`
+                    ? ` · ${t('common.updated', { date: formatDate(resume.updatedAt) })}`
                     : ''}
                 </p>
               </div>
@@ -429,7 +453,7 @@ const ResumeUploadSection = ({
                 disabled={uploading}
               >
                 <Eye className="h-3.5 w-3.5" />
-                Preview
+                {t('resume.upload.preview')}
               </button>
 
               <button
@@ -439,7 +463,7 @@ const ResumeUploadSection = ({
                 disabled={uploading}
               >
                 <Download className="h-3.5 w-3.5" />
-                Download
+                {t('resume.upload.download')}
               </button>
 
               <button
@@ -453,7 +477,7 @@ const ResumeUploadSection = ({
                 ) : (
                   <RefreshCw className="h-3.5 w-3.5" />
                 )}
-                {uploading ? 'Parsing...' : 'Replace'}
+                {uploading ? t('resume.upload.parsing') : t('resume.upload.replace')}
               </button>
 
               <button
@@ -461,7 +485,7 @@ const ResumeUploadSection = ({
                 className="inline-flex items-center justify-center rounded-lg border border-rose-100 p-2 text-rose-500 transition-colors hover:bg-rose-50"
                 onClick={() => setConfirmDelete(true)}
                 disabled={uploading || deleting}
-                aria-label="Delete resume"
+                aria-label={t('resume.upload.deleteAria')}
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -488,7 +512,7 @@ const ResumeUploadSection = ({
             className="text-xs font-semibold underline"
             onClick={() => setError('')}
           >
-            Dismiss
+            {t('common.dismiss')}
           </button>
         </div>
       )}
@@ -497,6 +521,11 @@ const ResumeUploadSection = ({
 
       {resume && (
         <div className="space-y-5">
+          <TranslationStatusBanner
+            isTranslating={isTranslating}
+            error={translationError}
+            onRetry={retry}
+          />
 
           {/* Candidate Overview */}
 
@@ -510,12 +539,13 @@ const ResumeUploadSection = ({
 
                 <div>
                   <h3 className="text-base font-semibold text-[#454451]">
-                    {parsed.name || 'Candidate Profile'}
+                    {parsed.name || t('resume.upload.candidateProfile')}
                   </h3>
 
                   <p className="mt-1 text-sm leading-relaxed text-[#777482]">
-                    {parsed.summary ||
-                      'No summary extracted from this resume.'}
+                    {parsed.summary
+                      ? tr(parsed.summary)
+                      : t('resume.upload.noSummary')}
                   </p>
                 </div>
               </div>
@@ -526,7 +556,7 @@ const ResumeUploadSection = ({
                   className="hidden shrink-0 rounded-xl bg-[#625D75] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#514C63] sm:inline-flex"
                   onClick={onNext}
                 >
-                  Next: Job Role →
+                  {t('resume.upload.nextJobRole')}
                 </button>
               )}
             </div>
@@ -539,19 +569,19 @@ const ResumeUploadSection = ({
             <div className="rounded-2xl border border-[#E5E0EF] bg-white p-5 shadow-sm">
               <SectionHeading
                 icon={Code2}
-                title="Technical Skills"
+                title={t('resume.upload.technicalSkills')}
                 count={parsed.technicalSkills?.length || 0}
               />
-              <SkillTagList items={parsed.technicalSkills} tone="brand" />
+              <SkillTagList items={parsed.technicalSkills} tone="brand" emptyText={t('resume.upload.noneDetected')} />
             </div>
 
             <div className="rounded-2xl border border-[#E5E0EF] bg-white p-5 shadow-sm">
               <SectionHeading
                 icon={Wrench}
-                title="Tools & Platforms"
+                title={t('resume.upload.toolsPlatforms')}
                 count={parsed.tools?.length || 0}
               />
-              <SkillTagList items={parsed.tools} tone="slate" />
+              <SkillTagList items={parsed.tools} tone="slate" emptyText={t('resume.upload.noneDetected')} />
             </div>
           </div>
 
@@ -560,7 +590,7 @@ const ResumeUploadSection = ({
           <div className="rounded-2xl border border-[#E5E0EF] bg-white p-5 shadow-sm">
             <SectionHeading
               icon={Briefcase}
-              title="Experience"
+              title={t('resume.upload.experience')}
               count={parsed.experience?.length || 0}
             />
 
@@ -594,7 +624,7 @@ const ResumeUploadSection = ({
                     {exp.highlights?.length > 0 && (
                       <ul className="mt-3 list-disc space-y-1 pl-4 text-xs leading-relaxed text-[#777482]">
                         {exp.highlights.map((bullet, bIdx) => (
-                          <li key={bIdx}>{bullet}</li>
+                          <li key={bIdx}>{tr(bullet)}</li>
                         ))}
                       </ul>
                     )}
@@ -603,7 +633,7 @@ const ResumeUploadSection = ({
               </div>
             ) : (
               <p className="text-xs italic text-[#9995A3]">
-                No work experience entries detected.
+                {t('resume.upload.noExperience')}
               </p>
             )}
           </div>
@@ -613,7 +643,7 @@ const ResumeUploadSection = ({
           <div className="rounded-2xl border border-[#E5E0EF] bg-white p-5 shadow-sm">
             <SectionHeading
               icon={FolderGit2}
-              title="Projects"
+              title={t('resume.upload.projects')}
               count={parsed.projects?.length || 0}
             />
 
@@ -630,14 +660,14 @@ const ResumeUploadSection = ({
 
                     {proj.description && (
                       <p className="mt-2 text-xs leading-relaxed text-[#777482]">
-                        {proj.description}
+                        {tr(proj.description)}
                       </p>
                     )}
 
                     {proj.highlights?.length > 0 && (
                       <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-[#777482]">
                         {proj.highlights.map((h, hIdx) => (
-                          <li key={hIdx}>{h}</li>
+                          <li key={hIdx}>{tr(h)}</li>
                         ))}
                       </ul>
                     )}
@@ -659,7 +689,7 @@ const ResumeUploadSection = ({
               </div>
             ) : (
               <p className="text-xs italic text-[#9995A3]">
-                No project entries detected.
+                {t('resume.upload.noProjects')}
               </p>
             )}
           </div>
@@ -669,7 +699,7 @@ const ResumeUploadSection = ({
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
 
             <div className="rounded-2xl border border-[#E5E0EF] bg-white p-5 shadow-sm">
-              <SectionHeading icon={GraduationCap} title="Education" />
+              <SectionHeading icon={GraduationCap} title={t('resume.upload.education')} />
 
               {parsed.education?.length > 0 ? (
                 <div className="space-y-4">
@@ -694,7 +724,7 @@ const ResumeUploadSection = ({
 
                       {edu.details && (
                         <p className="mt-1 text-xs text-[#777482]">
-                          {edu.details}
+                          {tr(edu.details)}
                         </p>
                       )}
                     </div>
@@ -702,7 +732,7 @@ const ResumeUploadSection = ({
                 </div>
               ) : (
                 <p className="text-xs italic text-[#9995A3]">
-                  No education entries detected.
+                  {t('resume.upload.noEducation')}
                 </p>
               )}
             </div>
@@ -710,27 +740,29 @@ const ResumeUploadSection = ({
             <div className="rounded-2xl border border-[#E5E0EF] bg-white p-5 shadow-sm">
               <SectionHeading
                 icon={Award}
-                title="Certifications & Soft Skills"
+                title={t('resume.upload.certsAndSoft')}
               />
 
               <div className="space-y-4">
                 <div>
                   <p className="mb-2 text-xs font-semibold text-[#777482]">
-                    Certifications
+                    {t('resume.upload.certifications')}
                   </p>
                   <SkillTagList
                     items={parsed.certifications}
                     tone="emerald"
+                    emptyText={t('resume.upload.noneDetected')}
                   />
                 </div>
 
                 <div>
                   <p className="mb-2 text-xs font-semibold text-[#777482]">
-                    Soft Skills
+                    {t('resume.upload.softSkills')}
                   </p>
                   <SkillTagList
                     items={parsed.softSkills}
                     tone="slate"
+                    emptyText={t('resume.upload.noneDetected')}
                   />
                 </div>
               </div>
@@ -744,7 +776,7 @@ const ResumeUploadSection = ({
                 className="w-full rounded-xl bg-[#625D75] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#514C63]"
                 onClick={onNext}
               >
-                Next: Job Role & Skills →
+                {t('resume.upload.nextJobRoleMobile')}
               </button>
             </div>
           )}
@@ -756,7 +788,7 @@ const ResumeUploadSection = ({
       <Modal
         isOpen={showPreview}
         onClose={() => setShowPreview(false)}
-        title={`Preview: ${resume?.originalFilename || 'Resume'}`}
+        title={t('resume.upload.previewTitle', { name: resume?.originalFilename || '' })}
         size="xl"
       >
         <div className="p-5">
@@ -764,7 +796,7 @@ const ResumeUploadSection = ({
             <div className="flex min-h-[360px] flex-col items-center justify-center gap-3 text-[#777482]">
               <Spinner className="h-7 w-7 text-[#82779F]" />
               <span className="text-sm">
-                Loading resume preview...
+                {t('resume.upload.loadingPreview')}
               </span>
             </div>
           ) : previewError ? (
@@ -781,20 +813,20 @@ const ResumeUploadSection = ({
                 onClick={handleDownload}
               >
                 <Download className="h-4 w-4" />
-                Download file instead
+                {t('resume.upload.downloadInstead')}
               </button>
             </div>
           ) : isPdf && previewUrl ? (
             <iframe
               src={previewUrl}
-              title="Resume PDF Preview"
+              title={t('resume.upload.previewTitle', { name: resume?.originalFilename || 'PDF' })}
               className="h-[68vh] w-full rounded-xl border border-[#E5E0EF] bg-[#FAF9FC]"
             />
           ) : (
             <div className="space-y-3">
               <div className="flex flex-col gap-3 rounded-xl border border-[#E5E0EF] bg-[#FAF9FC] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-[#777482]">
-                  Showing extracted text preview for Word (.docx) document.
+                  {t('resume.upload.docxPreviewNotice')}
                 </p>
 
                 <button
@@ -803,12 +835,12 @@ const ResumeUploadSection = ({
                   onClick={handleDownload}
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Download .docx
+                  {t('resume.upload.downloadDocx')}
                 </button>
               </div>
 
               <pre className="max-h-[60vh] overflow-y-auto whitespace-pre-wrap rounded-xl border border-[#E5E0EF] bg-white p-5 font-sans text-sm leading-relaxed text-[#625F6B]">
-                {previewText || 'No readable text available.'}
+                {previewText || t('resume.upload.noReadableText')}
               </pre>
             </div>
           )}
@@ -819,9 +851,9 @@ const ResumeUploadSection = ({
 
       <ConfirmationModal
         isOpen={confirmDelete}
-        title="Delete resume?"
-        message="Your uploaded resume, extracted profile, skill gap analysis, and personalized questions will be permanently removed."
-        confirmLabel={deleting ? 'Deleting...' : 'Delete'}
+        title={t('resume.upload.deleteTitle')}
+        message={t('resume.upload.deleteMessage')}
+        confirmLabel={deleting ? t('common.deleting') : t('common.delete')}
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(false)}
       />

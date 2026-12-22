@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react'
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { UserProvider } from "./context/UserContext"
+import { LanguageProvider } from "./i18n/LanguageContext"
 import ErrorBoundary from "./components/ErrorBoundary"
 import ProtectedRoute from "./components/routing/ProtectedRoute"
 import { PageLoader } from "./components/ui/Spinner"
@@ -25,38 +26,40 @@ const NotFound = lazy(() => import("./Pages/NotFound"));
 
 const App = () => {
   return (
-    <ErrorBoundary>
-      <UserProvider>
-        <Router>
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/login" element={<AuthPage mode="login" />} />
-              <Route path="/signup" element={<AuthPage mode="signup" />} />
+    <LanguageProvider>
+      <ErrorBoundary>
+        <UserProvider>
+          <Router>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/login" element={<AuthPage mode="login" />} />
+                <Route path="/signup" element={<AuthPage mode="signup" />} />
 
-              {/* Logged-in area: redirects to /login (and back) when there's no session. */}
-              <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-              <Route path="/interview-prep/:sessionId" element={<ProtectedRoute><InterviewPrep /></ProtectedRoute>} />
-              <Route path="/mock-test/:testId" element={<ProtectedRoute><MockTest /></ProtectedRoute>} />
-              <Route path="/ai-mock-interview/:interviewId" element={<ProtectedRoute><MockInterview /></ProtectedRoute>} />
-              <Route path="/resume-prep" element={<ProtectedRoute><ResumePrep /></ProtectedRoute>} />
-              <Route path="/my-profile" element={<ProtectedRoute><MyProfile /></ProtectedRoute>} />
-              <Route path="/account-settings" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
+                {/* Logged-in area: redirects to /login (and back) when there's no session. */}
+                <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+                <Route path="/interview-prep/:sessionId" element={<ProtectedRoute><InterviewPrep /></ProtectedRoute>} />
+                <Route path="/mock-test/:testId" element={<ProtectedRoute><MockTest /></ProtectedRoute>} />
+                <Route path="/ai-mock-interview/:interviewId" element={<ProtectedRoute><MockInterview /></ProtectedRoute>} />
+                <Route path="/resume-prep" element={<ProtectedRoute><ResumePrep /></ProtectedRoute>} />
+                <Route path="/my-profile" element={<ProtectedRoute><MyProfile /></ProtectedRoute>} />
+                <Route path="/account-settings" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
 
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </Suspense>
-        </Router>
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </Suspense>
+          </Router>
 
-        <Toaster
-          position="top-center"
-          toastOptions={{
-            duration: 4000,
-            style: { fontSize: "14px", borderRadius: "10px", border: "1px solid #e2e8f0" },
-          }}
-        />
-      </UserProvider>
-    </ErrorBoundary>
+          <Toaster
+            position="top-center"
+            toastOptions={{
+              duration: 4000,
+              style: { fontSize: "14px", borderRadius: "10px", border: "1px solid #e2e8f0" },
+            }}
+          />
+        </UserProvider>
+      </ErrorBoundary>
+    </LanguageProvider>
   )
 }
 

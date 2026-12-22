@@ -18,6 +18,7 @@ export const API_PATHS = {
         GENERATE_MOCK_INTERVIEW_QUESTIONS: "/api/v1/ai/generate-mock-interview-questions",
         GENERATE_MOCK_INTERVIEW_FEEDBACK: "/api/v1/ai/generate-mock-interview-feedback",
         GENERATE_STUDY_MATERIAL: "/api/v1/ai/generate-study-material",
+        TRANSLATE_BATCH: "/api/v1/ai/translate-batch",
     },
 
     SESSION:{

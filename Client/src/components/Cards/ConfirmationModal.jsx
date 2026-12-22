@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AlertTriangle, HelpCircle } from "lucide-react";
+import { useTranslation } from "../../i18n/useTranslation";
 
 /**
  * Yes/no dialog. tone="danger" (default) for destructive actions like delete,
@@ -11,10 +12,11 @@ const ConfirmationModal = ({
     message,
     onConfirm,
     onCancel,
-    title = "Are you sure?",
-    confirmLabel = "Delete",
+    title,
+    confirmLabel,
     tone = "danger",
 }) => {
+    const { t } = useTranslation();
     useEffect(() => {
         if (!isOpen) return undefined;
         const onKey = (e) => e.key === "Escape" && onCancel?.();
@@ -55,17 +57,17 @@ const ConfirmationModal = ({
                                 <Icon className="h-5 w-5" aria-hidden="true" />
                             </span>
                             <div>
-                                <h3 id="confirm-title" className="text-base font-semibold text-slate-900">{title}</h3>
+                                <h3 id="confirm-title" className="text-base font-semibold text-slate-900">{title || t('common.errorBoundaryTitle')}</h3>
                                 <p className="mt-1 text-sm text-slate-500">{message}</p>
                             </div>
                         </div>
 
                         <div className="mt-6 flex justify-end gap-3">
                             <button type="button" onClick={onCancel} className="btn-secondary">
-                                Cancel
+                                {t('common.cancel')}
                             </button>
                             <button type="button" onClick={onConfirm} className={danger ? "btn-danger" : "btn-primary"} autoFocus>
-                                {confirmLabel}
+                                {confirmLabel || t('common.delete')}
                             </button>
                         </div>
                     </motion.div>

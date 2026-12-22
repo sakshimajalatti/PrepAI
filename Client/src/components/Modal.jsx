@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { useTranslation } from '../i18n/useTranslation';
 
 /**
  * Accessible modal dialog:
@@ -8,6 +9,7 @@ import { X } from 'lucide-react';
  *  - role="dialog" + aria-modal so screen readers treat it as a dialog
  */
 const Modal = ({ children, isOpen, onClose, title, hideHeader, size = 'md' }) => {
+    const { t } = useTranslation();
     useEffect(() => {
         if (!isOpen) return undefined;
         const onKey = (e) => e.key === 'Escape' && onClose?.();
@@ -39,7 +41,7 @@ const Modal = ({ children, isOpen, onClose, title, hideHeader, size = 'md' }) =>
                 {!hideHeader && (
                     <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
                         <h3 className="text-base font-semibold text-slate-900">{title}</h3>
-                        <button type="button" className="btn-ghost p-1.5" onClick={onClose} aria-label="Close dialog">
+                        <button type="button" className="btn-ghost p-1.5" onClick={onClose} aria-label={t('common.closeDialog')}>
                             <X className="h-4 w-4" />
                         </button>
                     </div>
@@ -50,7 +52,7 @@ const Modal = ({ children, isOpen, onClose, title, hideHeader, size = 'md' }) =>
                         type="button"
                         className="absolute right-3 top-3 z-10 rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
                         onClick={onClose}
-                        aria-label="Close dialog"
+                        aria-label={t('common.closeDialog')}
                     >
                         <X className="h-4 w-4" />
                     </button>

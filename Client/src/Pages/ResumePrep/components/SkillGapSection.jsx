@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
   AlertCircle,
@@ -17,6 +17,9 @@ import { API_PATHS } from '../../../utils/apiPath'
 import { formatDate } from '../../../utils/helper'
 import EmptyState from '../../../components/ui/EmptyState'
 import Spinner from '../../../components/ui/Spinner'
+import { useTranslation } from '../../../i18n/useTranslation'
+import { useDynamicTranslation } from '../../../i18n/useDynamicTranslation'
+import TranslationStatusBanner from '../../../components/ui/TranslationStatusBanner'
 
 const PRIORITY_BADGE = {
   high: 'bg-rose-50 text-rose-700',
@@ -24,7 +27,7 @@ const PRIORITY_BADGE = {
   low: 'bg-slate-100 text-slate-600',
 }
 
-const MatchRing = ({ percentage }) => {
+const MatchRing = ({ percentage, t }) => {
   const safePct = Math.max(0, Math.min(100, Number(percentage) || 0))
   const radius = 46
   const circumference = 2 * Math.PI * radius
@@ -42,12 +45,12 @@ const MatchRing = ({ percentage }) => {
 
   const label =
     safePct >= 75
-      ? 'Strong match'
+      ? t('resume.gap.strongMatch')
       : safePct >= 50
-        ? 'Good foundation'
+        ? t('resume.gap.goodFoundation')
         : safePct >= 30
-          ? 'Moderate gaps'
-          : 'Major gaps'
+          ? t('resume.gap.moderateGaps')
+          : t('resume.gap.majorGaps')
 
   return (
     <div className="flex flex-col items-center">
@@ -79,7 +82,7 @@ const MatchRing = ({ percentage }) => {
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-2xl font-bold text-[#454451]">{safePct}%</span>
           <span className="text-[10px] font-medium uppercase tracking-wide text-[#A09BAE]">
-            Match
+            {t('resume.gap.matchLabel')}
           </span>
         </div>
       </div>
@@ -89,50 +92,53 @@ const MatchRing = ({ percentage }) => {
   )
 }
 
-const SkillBucketCard = ({ title, icon: Icon, items, accent }) => {
-  // Original skill category colours preserved
+const SkillBucketCard = ({ title, icon: Icon, items, accent, t, tr }) => {
+  // Open top-accented column (eliminates nested card-inside-card clutter)
   const styles = {
     emerald: {
-      iconBg: 'bg-emerald-50 text-emerald-600',
-      border: 'border-emerald-200',
-      chip: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+      topBorder: 'border-emerald-400/80',
+      iconBg: 'bg-emerald-500/10 text-emerald-600',
+      countBg: 'bg-emerald-500/10 text-emerald-700',
+      dot: 'bg-emerald-500',
     },
     amber: {
-      iconBg: 'bg-amber-50 text-amber-600',
-      border: 'border-amber-200',
-      chip: 'bg-amber-50 text-amber-800 border-amber-200',
+      topBorder: 'border-amber-400/80',
+      iconBg: 'bg-amber-500/10 text-amber-600',
+      countBg: 'bg-amber-500/10 text-amber-700',
+      dot: 'bg-amber-500',
     },
     rose: {
-      iconBg: 'bg-rose-50 text-rose-600',
-      border: 'border-rose-200',
-      chip: 'bg-rose-50 text-rose-800 border-rose-200',
+      topBorder: 'border-rose-400/80',
+      iconBg: 'bg-rose-500/10 text-rose-600',
+      countBg: 'bg-rose-500/10 text-rose-700',
+      dot: 'bg-rose-500',
     },
   }
 
   const st = styles[accent] || styles.emerald
 
   return (
-    <div className="flex flex-col rounded-2xl border border-[#E5E0EF] bg-white p-5 shadow-sm">
+    <div className={`flex flex-col border-t-2 ${st.topBorder} pt-4`}>
       <div className="mb-4 flex items-center gap-2.5">
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${st.iconBg}`}>
-          {Icon && <Icon className="h-4.5 w-4.5" aria-hidden="true" />}
+        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${st.iconBg}`}>
+          {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
         </span>
 
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold text-[#454451]">{title}</h3>
+          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
         </div>
 
-        <span className="rounded-full bg-[#F0ECF7] px-2.5 py-1 text-xs font-semibold text-[#62577F]">
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${st.countBg}`}>
           {items.length}
         </span>
       </div>
 
       {items.length > 0 ? (
-        <div className="space-y-2.5">
+        <div className="divide-y divide-slate-200/60">
           {items.map((item) => (
             <div
               key={item.skill}
-              className={`rounded-xl border ${st.border} bg-white p-3`}
+              className="py-3 first:pt-0"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${st.chip}`}>
@@ -146,15 +152,15 @@ const SkillBucketCard = ({ title, icon: Icon, items, accent }) => {
 
               {item.evidence && (
                 <p className="mt-2 text-xs leading-relaxed text-[#777482]">
-                  {item.evidence}
+                  {tr(item.evidence)}
                 </p>
               )}
 
               {item.suggestion && (
                 <p className="mt-1.5 text-xs font-medium text-[#454451]">
-                  Tip:{' '}
+                  {t('resume.gap.tipPrefix')}{' '}
                   <span className="font-normal text-[#777482]">
-                    {item.suggestion}
+                    {tr(item.suggestion)}
                   </span>
                 </p>
               )}
@@ -163,7 +169,7 @@ const SkillBucketCard = ({ title, icon: Icon, items, accent }) => {
         </div>
       ) : (
         <p className="rounded-xl border border-dashed border-[#E5E0EF] px-3 py-6 text-center text-xs text-[#A09BAE]">
-          No skills in this category.
+          {t('resume.gap.noSkillsBucket')}
         </p>
       )}
     </div>
@@ -179,6 +185,7 @@ const SkillGapSection = ({
   onGoToRole,
   onNext,
 }) => {
+  const { t } = useTranslation()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -198,10 +205,10 @@ const SkillGapSection = ({
       })
 
       onAnalysisComplete(res.data?.skillGapAnalysis)
-      toast.success('Skill gap analysis complete!')
+      toast.success(t('resume.gap.completeToast'))
     } catch (err) {
       const message =
-        err.response?.data?.message || 'Failed to analyze skill gap. Please try again.'
+        err.response?.data?.message || t('resume.gap.analyzeError')
 
       setError(message)
       toast.error(message)
@@ -210,19 +217,41 @@ const SkillGapSection = ({
     }
   }
 
+  const matched = useMemo(() => analysis?.matchedSkills || [], [analysis?.matchedSkills])
+  const improve = useMemo(() => analysis?.needsImprovementSkills || [], [analysis?.needsImprovementSkills])
+  const missing = useMemo(() => analysis?.missingSkills || [], [analysis?.missingSkills])
+  const totalSkills = matched.length + improve.length + missing.length
+
+  const gapTexts = useMemo(() => {
+    if (!hasAnalysis) return []
+    const list = []
+    if (analysis?.summary) list.push(analysis.summary)
+    ;[...matched, ...improve, ...missing].forEach((item) => {
+      if (item?.evidence) list.push(item.evidence)
+      if (item?.suggestion) list.push(item.suggestion)
+    })
+    ;(analysis?.suggestions || []).forEach((s) => {
+      if (s?.title) list.push(s.title)
+      if (s?.description) list.push(s.description)
+    })
+    return list
+  }, [hasAnalysis, analysis?.summary, analysis?.suggestions, matched, improve, missing])
+
+  const { tr, isTranslating, translationError, retry } = useDynamicTranslation(gapTexts)
+
   if (!hasResume) {
     return (
       <EmptyState
         icon={Target}
-        title="Upload your resume first"
-        description="We need your parsed resume to compare your skills and projects against your target job role."
+        title={t('resume.gap.uploadFirstTitle')}
+        description={t('resume.gap.uploadFirstDesc')}
         action={
           <button
             type="button"
             className="rounded-xl bg-[#625D75] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#454451]"
             onClick={onGoToUpload}
           >
-            Go to Resume Upload
+            {t('resume.gap.goToUpload')}
           </button>
         }
       />
@@ -233,25 +262,20 @@ const SkillGapSection = ({
     return (
       <EmptyState
         icon={Target}
-        title="Select a job role & target skills"
-        description="Choose your desired role and generate AI skill recommendations before running gap analysis."
+        title={t('resume.gap.selectRoleTitle')}
+        description={t('resume.gap.selectRoleDesc')}
         action={
           <button
             type="button"
             className="rounded-xl bg-[#625D75] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#454451]"
             onClick={onGoToRole}
           >
-            Go to Job Role & Skills
+            {t('resume.gap.goToRole')}
           </button>
         }
       />
     )
   }
-
-  const matched = analysis?.matchedSkills || []
-  const improve = analysis?.needsImprovementSkills || []
-  const missing = analysis?.missingSkills || []
-  const totalSkills = matched.length + improve.length + missing.length
 
   const pctSegment = (count) =>
     totalSkills > 0 ? `${(count / totalSkills) * 100}%` : '0%'
@@ -263,17 +287,18 @@ const SkillGapSection = ({
       <div className="flex flex-col gap-4 rounded-2xl border border-[#E5E0EF] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-base font-semibold text-[#454451]">
-            Skill Gap Analysis:{' '}
+            {t('resume.gap.heading')}{' '}
             <span className="text-[#82779F]">{targetRole}</span>
           </h2>
 
           <p className="mt-1 text-sm leading-relaxed text-[#777482]">
-            Comparing your resume against {targetSkills.length} selected target skill
-            {targetSkills.length === 1 ? '' : 's'}.
+            {targetSkills.length === 1
+              ? t('resume.gap.comparingOne')
+              : t('resume.gap.comparing', { count: targetSkills.length })}
 
             {analysis?.analyzedAt && (
               <span className="ml-1 text-[#A09BAE]">
-                · Last analyzed {formatDate(analysis.analyzedAt)}
+                {t('resume.gap.lastAnalyzed', { date: formatDate(analysis.analyzedAt) })}
               </span>
             )}
           </p>
@@ -292,10 +317,10 @@ const SkillGapSection = ({
           )}
 
           {loading
-            ? 'Analyzing resume...'
+            ? t('resume.gap.analyzing')
             : hasAnalysis
-              ? 'Re-analyze Gap'
-              : 'Analyze Skill Gap'}
+              ? t('resume.gap.reanalyze')
+              : t('resume.gap.analyzeBtn')}
         </button>
       </div>
 
@@ -334,12 +359,11 @@ const SkillGapSection = ({
           </span>
 
           <h3 className="text-base font-semibold text-[#454451]">
-            Ready to evaluate your fit
+            {t('resume.gap.readyTitle')}
           </h3>
 
           <p className="mt-1 max-w-md text-sm leading-relaxed text-[#777482]">
-            AI will semantically compare your resume experience, projects, and listed skills against{' '}
-            <strong className="text-[#62577F]">{targetRole}</strong> requirements.
+            {t('resume.gap.readyDesc', { role: targetRole })}
           </p>
 
           <button
@@ -347,7 +371,7 @@ const SkillGapSection = ({
             className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#625D75] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#454451]"
             onClick={handleAnalyze}
           >
-            Run Skill Gap Analysis
+            {t('resume.gap.runBtn')}
           </button>
         </div>
       )}
@@ -355,18 +379,23 @@ const SkillGapSection = ({
       {/* Results */}
       {!loading && hasAnalysis && (
         <>
+          <TranslationStatusBanner
+            isTranslating={isTranslating}
+            error={translationError}
+            onRetry={retry}
+          />
           {/* Match Score Overview */}
           <div className="rounded-2xl border border-[#E5E0EF] bg-white p-6 shadow-sm">
             <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
-              <MatchRing percentage={analysis.matchPercentage} />
+              <MatchRing percentage={analysis.matchPercentage} t={t} />
 
               <div className="w-full flex-1">
                 <h3 className="text-sm font-semibold text-[#454451]">
-                  Readiness Summary
+                  {t('resume.gap.readinessSummary')}
                 </h3>
 
                 <p className="mt-1 text-sm leading-relaxed text-[#777482]">
-                  {analysis.summary || 'Analysis completed for your selected role and skills.'}
+                  {analysis.summary ? tr(analysis.summary) : t('resume.gap.defaultSummary')}
                 </p>
 
                 {/* Original chart colours preserved */}
@@ -394,17 +423,17 @@ const SkillGapSection = ({
                   <div className="mt-3 flex flex-wrap gap-4 text-xs">
                     <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
                       <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                      {matched.length} Present
+                      {t('resume.gap.presentCount', { count: matched.length })}
                     </span>
 
                     <span className="inline-flex items-center gap-1.5 font-medium text-amber-700">
                       <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                      {improve.length} Needs improvement
+                      {t('resume.gap.improveCount', { count: improve.length })}
                     </span>
 
                     <span className="inline-flex items-center gap-1.5 font-medium text-rose-700">
                       <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
-                      {missing.length} Missing
+                      {t('resume.gap.missingCount', { count: missing.length })}
                     </span>
                   </div>
                 </div>
@@ -415,24 +444,30 @@ const SkillGapSection = ({
           {/* Three Categorized Skill Cards */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
             <SkillBucketCard
-              title="Present in Resume"
+              title={t('resume.gap.presentTitle')}
               icon={CheckCircle2}
               items={matched}
               accent="emerald"
+              t={t}
+              tr={tr}
             />
 
             <SkillBucketCard
-              title="Needs Improvement"
+              title={t('resume.gap.improveTitle')}
               icon={AlertTriangle}
               items={improve}
               accent="amber"
+              t={t}
+              tr={tr}
             />
 
             <SkillBucketCard
-              title="Missing Skills"
+              title={t('resume.gap.missingTitle')}
               icon={XCircle}
               items={missing}
               accent="rose"
+              t={t}
+              tr={tr}
             />
           </div>
 
@@ -445,7 +480,7 @@ const SkillGapSection = ({
                 </span>
 
                 <h3 className="text-base font-semibold text-[#454451]">
-                  Personalized Suggestions to Close Your Gaps
+                  {t('resume.gap.suggestionsTitle')}
                 </h3>
               </div>
 
@@ -457,18 +492,18 @@ const SkillGapSection = ({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-sm font-semibold text-[#454451]">
-                        {item.title}
+                        {tr(item.title)}
                       </p>
 
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${PRIORITY_BADGE[item.priority] || PRIORITY_BADGE.medium}`}
                       >
-                        {item.priority}
+                        {t(`resume.gap.priority.${item.priority || 'medium'}`)}
                       </span>
                     </div>
 
                     <p className="mt-1.5 text-xs leading-relaxed text-[#777482]">
-                      {item.description}
+                      {tr(item.description)}
                     </p>
 
                     {item.relatedSkills?.length > 0 && (
@@ -496,7 +531,7 @@ const SkillGapSection = ({
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#625D75] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#454451]"
                 onClick={onNext}
               >
-                Generate Personalized Interview Prep
+                {t('resume.gap.generatePrepBtn')}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>

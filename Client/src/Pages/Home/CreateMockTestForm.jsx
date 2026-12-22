@@ -4,8 +4,10 @@ import { ListChecks } from 'lucide-react';
 import PracticeSetupForm from '../../components/Inputs/PracticeSetupForm';
 import axiosInstance from '../../utils/axiosInstance';
 import { API_PATHS } from '../../utils/apiPath';
+import { useTranslation } from '../../i18n/useTranslation';
 
 const CreateMockTestForm = ({ onClose }) => {
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const [formData, setFormData] = useState({ role: '', experience: '', topicsToFocus: '', note: '' });
     const [isLoading, setIsLoading] = useState(false);
@@ -18,7 +20,7 @@ const CreateMockTestForm = ({ onClose }) => {
         const { role, experience, topicsToFocus, note } = formData;
 
         if (!role.trim() || !experience || !topicsToFocus.trim()) {
-            setError('Please fill in all required fields.');
+            setError(t('forms.requiredError'));
             return;
         }
 
@@ -44,7 +46,7 @@ const CreateMockTestForm = ({ onClose }) => {
                 onClose?.();
             }
         } catch (apiError) {
-            setError(apiError?.response?.data?.message || 'Something went wrong. Please try again!');
+            setError(apiError?.response?.data?.message || t('common.somethingWentWrong'));
         } finally {
             setIsLoading(false);
         }
@@ -53,17 +55,17 @@ const CreateMockTestForm = ({ onClose }) => {
     return (
         <PracticeSetupForm
             icon={ListChecks}
-            title="New mock test"
-            description="Generate a 10-question multiple-choice test with explanations for every answer."
+            title={t('forms.mockTestTitle')}
+            description={t('forms.mockTestDesc')}
             formData={formData}
             onChange={handleChange}
             onSubmit={handleCreateMockTest}
             isLoading={isLoading}
             error={error}
-            submitLabel="Generate mock test"
-            loadingLabel="Generating mock test..."
-            hints={{ role: 'e.g. Backend Developer', topics: 'Comma-separated, e.g. Node.js, SQL, System Design' }}
-            extraField={{ key: 'note', label: 'Additional note (optional)', placeholder: 'e.g. Focus on tricky edge cases' }}
+            submitLabel={t('forms.mockTestSubmit')}
+            loadingLabel={t('forms.mockTestLoading')}
+            hints={{ role: t('forms.mockTestRoleHint'), topics: t('forms.mockTestTopicsHint') }}
+            extraField={{ key: 'note', label: t('forms.mockTestExtraLabel'), placeholder: t('forms.mockTestExtraPlaceholder') }}
         />
     );
 };

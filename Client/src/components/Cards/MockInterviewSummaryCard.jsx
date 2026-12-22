@@ -1,15 +1,16 @@
 import React from 'react';
 import ItemCard from './ItemCard';
-import { yearsLabel } from '../../utils/helper';
-
-const STATUS_STYLES = {
-    completed: { label: 'Completed', className: 'bg-emerald-50 text-emerald-700' },
-    'in-progress': { label: 'In progress', className: 'bg-amber-50 text-amber-700' },
-};
+import { formatYears, useTranslation } from '../../i18n/useTranslation';
 
 /** Voice AI mock interview card on the dashboard. */
 const MockInterviewSummaryCard = ({ colors, role, experience, topicsToFocus, questionCount, note, status, lastUpdated, onSelect, onDelete }) => {
-    const statusStyle = STATUS_STYLES[status] || { label: status || 'In progress', className: 'bg-slate-100 text-slate-700' };
+    const { t } = useTranslation();
+    const statusStyle =
+        status === 'completed'
+            ? { label: t('dashboard.statusCompleted'), className: 'bg-emerald-50 text-emerald-700' }
+            : status === 'in-progress'
+              ? { label: t('dashboard.statusInProgress'), className: 'bg-amber-50 text-amber-700' }
+              : { label: status || t('dashboard.statusInProgress'), className: 'bg-slate-100 text-slate-700' };
 
     return (
         <ItemCard
@@ -18,14 +19,14 @@ const MockInterviewSummaryCard = ({ colors, role, experience, topicsToFocus, que
             subtitle={topicsToFocus}
             badges={[
                 statusStyle,
-                { label: yearsLabel(experience) },
-                { label: `${questionCount || 0} questions`, className: 'bg-orange-50 text-orange-700' },
+                { label: formatYears(t, experience) },
+                { label: t('dashboard.questionsBadge', { count: questionCount || 0 }), className: 'bg-orange-50 text-orange-700' },
             ]}
-            description={note || 'No additional note provided.'}
+            description={note || t('dashboard.noNote')}
             lastUpdated={lastUpdated}
             onSelect={onSelect}
             onDelete={onDelete}
-            deleteLabel={`Delete mock interview ${role}`}
+            deleteLabel={t('dashboard.deleteItemAria', { noun: t('dashboard.tabs.interviews.noun'), title: role })}
         />
     );
 };

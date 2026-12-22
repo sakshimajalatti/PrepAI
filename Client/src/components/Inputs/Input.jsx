@@ -1,5 +1,6 @@
 import React, { useId, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
+import { useTranslation } from '../../i18n/useTranslation';
 
 /**
  * Labelled form field. The <label> is linked to the input (htmlFor/id), so
@@ -8,6 +9,7 @@ import { Eye, EyeOff } from 'lucide-react';
  */
 const Input = ({ value, onChange, label, placeholder, type = 'text', isTextarea = false, autoComplete, maxLength, min, max }) => {
     const [showPassword, setShowPassword] = useState(false);
+    const { t } = useTranslation();
     const id = useId();
     const inputClass = 'w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400';
 
@@ -46,7 +48,7 @@ const Input = ({ value, onChange, label, placeholder, type = 'text', isTextarea 
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
                         className="ml-2 shrink-0 text-slate-400 transition-colors hover:text-slate-600"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        aria-label={showPassword ? t('common.hidePassword') : t('common.showPassword')}
                     >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>

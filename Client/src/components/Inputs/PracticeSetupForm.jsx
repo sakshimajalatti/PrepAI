@@ -1,6 +1,7 @@
 import React from 'react';
 import Input from './Input';
 import Spinner from '../ui/Spinner';
+import { useTranslation } from '../../i18n/useTranslation';
 
 /**
  * The shared form behind "New session", "New mock test" and "New AI interview":
@@ -20,7 +21,9 @@ const PracticeSetupForm = ({
     loadingLabel,
     extraField, // { key, label, placeholder }
     hints,
-}) => (
+}) => {
+    const { t } = useTranslation();
+    return (
     <div className="p-6 sm:p-8">
         <div className="flex items-start gap-4 pr-6">
             {Icon && (
@@ -38,16 +41,16 @@ const PracticeSetupForm = ({
             <Input
                 value={formData.role}
                 onChange={({ target }) => onChange('role', target.value)}
-                label="Target role *"
-                placeholder={hints?.role || 'e.g. Frontend Developer'}
+                label={t('forms.targetRole')}
+                placeholder={hints?.role || t('forms.targetRolePlaceholder')}
                 type="text"
                 maxLength={100}
             />
             <Input
                 value={formData.experience}
                 onChange={({ target }) => onChange('experience', target.value)}
-                label="Years of experience *"
-                placeholder="e.g. 2"
+                label={t('forms.yearsExperience')}
+                placeholder={t('forms.yearsPlaceholder')}
                 type="number"
                 min={0}
                 max={50}
@@ -55,8 +58,8 @@ const PracticeSetupForm = ({
             <Input
                 value={formData.topicsToFocus}
                 onChange={({ target }) => onChange('topicsToFocus', target.value)}
-                label="Topics to focus on *"
-                placeholder={hints?.topics || 'Comma-separated, e.g. React, Node.js, MongoDB'}
+                label={t('forms.topicsLabel')}
+                placeholder={hints?.topics || t('forms.topicsPlaceholder')}
                 type="text"
                 maxLength={300}
             />
@@ -88,10 +91,11 @@ const PracticeSetupForm = ({
                 )}
             </button>
             {isLoading && (
-                <p className="text-center text-xs text-slate-400">AI generation usually takes 5–20 seconds. Please keep this window open.</p>
+                <p className="text-center text-xs text-slate-400">{t('forms.aiWaitHint')}</p>
             )}
         </form>
     </div>
-);
+    );
+};
 
 export default PracticeSetupForm;

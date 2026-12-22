@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
+import { useTranslation } from '../i18n/useTranslation';
 
 /**
  * Side panel below the navbar (top-16 = the navbar's h-16).
@@ -7,6 +8,7 @@ import { X } from 'lucide-react';
  * off-screen content. Escape closes it.
  */
 const Drawer = ({ isOpen, onClose, title, children }) => {
+    const { t } = useTranslation();
     useEffect(() => {
         if (!isOpen) return undefined;
         const onKey = (e) => e.key === 'Escape' && onClose?.();
@@ -27,7 +29,7 @@ const Drawer = ({ isOpen, onClose, title, children }) => {
                 <h2 id="drawer-title" className="pr-4 text-base font-semibold text-slate-900">
                     {title}
                 </h2>
-                <button type="button" onClick={onClose} className="btn-ghost p-1.5" aria-label="Close panel">
+                <button type="button" onClick={onClose} className="btn-ghost p-1.5" aria-label={t('common.closePanel')}>
                     <X className="h-5 w-5" />
                 </button>
             </div>

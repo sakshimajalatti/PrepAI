@@ -4,8 +4,10 @@ import { Mic } from 'lucide-react';
 import PracticeSetupForm from '../../components/Inputs/PracticeSetupForm';
 import axiosInstance from '../../utils/axiosInstance';
 import { API_PATHS } from '../../utils/apiPath';
+import { useTranslation } from '../../i18n/useTranslation';
 
 const CreateMockInterviewForm = ({ onClose }) => {
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const [formData, setFormData] = useState({ role: '', experience: '', topicsToFocus: '', note: '' });
     const [isLoading, setIsLoading] = useState(false);
@@ -18,7 +20,7 @@ const CreateMockInterviewForm = ({ onClose }) => {
         const { role, experience, topicsToFocus, note } = formData;
 
         if (!role.trim() || !experience || !topicsToFocus.trim()) {
-            setError('Please fill in all required fields.');
+            setError(t('forms.requiredError'));
             return;
         }
 
@@ -44,7 +46,7 @@ const CreateMockInterviewForm = ({ onClose }) => {
                 onClose?.();
             }
         } catch (apiError) {
-            setError(apiError?.response?.data?.message || 'Something went wrong. Please try again!');
+            setError(apiError?.response?.data?.message || t('common.somethingWentWrong'));
         } finally {
             setIsLoading(false);
         }
@@ -53,17 +55,17 @@ const CreateMockInterviewForm = ({ onClose }) => {
     return (
         <PracticeSetupForm
             icon={Mic}
-            title="New AI mock interview"
-            description="6 questions, one at a time. The AI reads each question aloud and you answer by voice. You'll need a microphone."
+            title={t('forms.interviewTitle')}
+            description={t('forms.interviewDesc')}
             formData={formData}
             onChange={handleChange}
             onSubmit={handleCreateMockInterview}
             isLoading={isLoading}
             error={error}
-            submitLabel="Start interview"
-            loadingLabel="Preparing your interview..."
-            hints={{ role: 'e.g. Software Engineer', topics: 'Comma-separated, e.g. React, Node.js, OOP' }}
-            extraField={{ key: 'note', label: 'Instructions for the interviewer (optional)', placeholder: 'e.g. Include one behavioural question' }}
+            submitLabel={t('forms.interviewSubmit')}
+            loadingLabel={t('forms.interviewLoading')}
+            hints={{ role: t('forms.interviewRoleHint'), topics: t('forms.interviewTopicsHint') }}
+            extraField={{ key: 'note', label: t('forms.interviewExtraLabel'), placeholder: t('forms.interviewExtraPlaceholder') }}
         />
     );
 };

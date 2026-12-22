@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../../i18n/useTranslation';
 
 /** Small loading spinner; inherits the text colour. */
 const Spinner = ({ className = 'h-4 w-4' }) => (
@@ -9,11 +10,14 @@ const Spinner = ({ className = 'h-4 w-4' }) => (
 );
 
 /** Full-area loader for pages and lazy-loaded routes. */
-export const PageLoader = ({ label = 'Loading...' }) => (
-    <div role="status" className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-slate-500">
-        <Spinner className="h-6 w-6 text-brand-600" />
-        <span className="text-sm">{label}</span>
-    </div>
-);
+export const PageLoader = ({ label }) => {
+    const { t } = useTranslation();
+    return (
+        <div role="status" className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-slate-500">
+            <Spinner className="h-6 w-6 text-brand-600" />
+            <span className="text-sm">{label || t('common.loading')}</span>
+        </div>
+    );
+};
 
 export default Spinner;

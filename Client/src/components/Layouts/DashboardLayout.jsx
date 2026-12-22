@@ -7,7 +7,7 @@ const DashboardLayout = ({ children }) => {
   const { user } = useContext(UserContext);
 
   return (
-    <div className="min-h-screen bg-[#F4F1FA]">
+    <div className="prep-ambient-bg min-h-screen">
       <Navbar />
       {user && (
         <main className="min-h-[calc(100vh-64px)]">

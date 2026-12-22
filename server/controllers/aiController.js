@@ -5,6 +5,7 @@ const {
     mockInterviewQuestionsPrompt,
     mockInterviewFeedbackPrompt,
     studyMaterialPrompt,
+    translateBatchPrompt,
 } = require("../utils/prompts");
 const mongoose = require("mongoose");
 const MockInterview = require("../models/mockInterview");
@@ -17,7 +18,29 @@ const cache = require("../services/cache");
 const { invalidateUserList } = require("../services/userLists");
 
 const EXPLANATION_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
+const TRANSLATION_CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
+const MEMORY_TRANSLATION_CACHE_MAX = 1500;
+const memoryTranslationCache = new Map();
 const { runAIJob } = require("../services/queue/aiQueue");
+
+const getMemoryTranslation = (key) => {
+    const entry = memoryTranslationCache.get(key);
+    if (!entry) return null;
+    // Refresh insertion order for basic LRU behavior.
+    memoryTranslationCache.delete(key);
+    memoryTranslationCache.set(key, entry);
+    return entry;
+};
+
+const setMemoryTranslation = (key, value) => {
+    if (memoryTranslationCache.has(key)) {
+        memoryTranslationCache.delete(key);
+    } else if (memoryTranslationCache.size >= MEMORY_TRANSLATION_CACHE_MAX) {
+        const oldestKey = memoryTranslationCache.keys().next().value;
+        if (oldestKey !== undefined) memoryTranslationCache.delete(oldestKey);
+    }
+    memoryTranslationCache.set(key, value);
+};
 
 // @desc Generate interview questions based on a topic
 // @route POST /api/ai/generate-questions
@@ -477,6 +500,113 @@ const generateStudyMaterial = async (req, res) => {
     }
 };
 
+// @desc Translate a batch of dynamic UI/AI-generated strings into the selected website language
+// @route POST /api/v1/ai/translate-batch
+// @access Private
+const translateBatch = async (req, res) => {
+    try {
+        const { targetLanguage, texts } = req.body;
+
+        if (targetLanguage === "en") {
+            return res.status(200).json({
+                targetLanguage,
+                translations: texts,
+                stats: { total: texts.length, cached: texts.length, translated: 0 },
+            });
+        }
+
+        const results = new Array(texts.length);
+        const missingMap = new Map(); // uniqueText -> [indices]
+        let cachedCount = 0;
+
+        // 1. Check in-memory and Redis caches per string so repeated content never hits Groq.
+        await Promise.all(
+            texts.map(async (rawText, idx) => {
+                const text = typeof rawText === "string" ? rawText : "";
+                if (!text.trim()) {
+                    results[idx] = text;
+                    cachedCount += 1;
+                    return;
+                }
+
+                const cacheKey = `ai:tr:${targetLanguage}:${cache.hashKey(GROQ_MODEL, targetLanguage, text)}`;
+
+                const memHit = getMemoryTranslation(cacheKey);
+                if (typeof memHit === "string") {
+                    results[idx] = memHit;
+                    cachedCount += 1;
+                    return;
+                }
+
+                const redisHit = await cache.get(cacheKey);
+                if (typeof redisHit === "string") {
+                    setMemoryTranslation(cacheKey, redisHit);
+                    results[idx] = redisHit;
+                    cachedCount += 1;
+                    return;
+                }
+
+                if (!missingMap.has(text)) {
+                    missingMap.set(text, { cacheKey, indices: [] });
+                }
+                missingMap.get(text).indices.push(idx);
+            })
+        );
+
+        const missingEntries = Array.from(missingMap.entries());
+
+        if (missingEntries.length === 0) {
+            res.setHeader("X-Cache", "HIT");
+            return res.status(200).json({
+                targetLanguage,
+                translations: results,
+                stats: { total: texts.length, cached: cachedCount, translated: 0 },
+            });
+        }
+
+        res.setHeader("X-Cache", cachedCount > 0 ? "PARTIAL" : "MISS");
+
+        // 2. Translate all uncached unique strings in a single Groq request.
+        const toTranslate = missingEntries.map(([text]) => text);
+        const prompt = translateBatchPrompt(targetLanguage, toTranslate);
+        const aiResult = await runAIJob(prompt, "array");
+
+        if (!Array.isArray(aiResult) || aiResult.length !== toTranslate.length) {
+            throw createHttpError(
+                502,
+                "AI translation service returned an unexpected format. Please try again."
+            );
+        }
+
+        const cacheWrites = [];
+        missingEntries.forEach(([originalText, meta], i) => {
+            const translated =
+                typeof aiResult[i] === "string" && aiResult[i].trim() ? aiResult[i] : originalText;
+            meta.indices.forEach((idx) => {
+                results[idx] = translated;
+            });
+
+            if (translated !== originalText || aiResult[i] === originalText) {
+                setMemoryTranslation(meta.cacheKey, translated);
+                cacheWrites.push(cache.set(meta.cacheKey, translated, TRANSLATION_CACHE_TTL_SECONDS));
+            }
+        });
+
+        await Promise.allSettled(cacheWrites);
+
+        return res.status(200).json({
+            targetLanguage,
+            translations: results,
+            stats: { total: texts.length, cached: cachedCount, translated: toTranslate.length },
+        });
+    } catch (error) {
+        req.log.error({ err: error }, "Error translating dynamic content");
+        res.status(error.status || 500).json({
+            message: error.message || "Failed to translate content. Please try again.",
+        });
+    }
+};
+
 module.exports = {
     generateInterviewQuestion,
     generateConceptExplanation,
@@ -484,4 +614,5 @@ module.exports = {
     generateMockInterviewQuestions,
     generateMockInterviewFeedback,
     generateStudyMaterial,
+    translateBatch,
 };

@@ -24,6 +24,7 @@ import sql from 'react-syntax-highlighter/dist/esm/languages/prism/sql';
 import tsx from 'react-syntax-highlighter/dist/esm/languages/prism/tsx';
 import typescript from 'react-syntax-highlighter/dist/esm/languages/prism/typescript';
 import yaml from 'react-syntax-highlighter/dist/esm/languages/prism/yaml';
+import { useTranslation } from '../../../i18n/useTranslation';
 
 /*
  * BUNDLE SIZE: the full Prism build ships ~300 languages (~800 kB). The
@@ -97,6 +98,7 @@ const AIResponsePreview = ({ content }) => {
 
 function CodeBlock({ code, language }) {
     const [copied, setCopied] = useState(false);
+    const { t } = useTranslation();
 
     const copyCode = () => {
         navigator.clipboard?.writeText(code).catch(() => {});
@@ -112,7 +114,7 @@ function CodeBlock({ code, language }) {
                     <CodeIcon className='text-gray-500' />
                     <span className='text-xs font-semibold text-gray-600 uppercase'>{language || 'Code'}</span>
                 </div>
-                <button type="button" onClick={copyCode} className='text-slate-500 hover:text-slate-800' aria-label={copied ? 'Copied' : 'Copy code'}>
+                <button type="button" onClick={copyCode} className='text-slate-500 hover:text-slate-800' aria-label={copied ? t('session.copied') : t('session.copyCode')}>
                     {copied ? <CheckIcon className="text-green-600" /> : <CopyIcon />}
                 </button>
             </div>

@@ -9,8 +9,10 @@ import { UserContext } from '../../context/user-context';
 import axiosInstance from '../../utils/axiosInstance';
 import { API_PATHS } from '../../utils/apiPath';
 import uploadImage from '../../utils/uploadImage';
+import { useTranslation } from '../../i18n/useTranslation';
 
 const Signup = ({ setCurrentPage }) => {
+    const { t } = useTranslation();
     const { updateUser } = useContext(UserContext);
     const [profilePic, setProfilePic] = useState(null);
     const [fullName, setFullName] = useState("");
@@ -22,9 +24,9 @@ const Signup = ({ setCurrentPage }) => {
 
     const handleSignUp = async (e) => {
         e.preventDefault();
-        if (!fullName.trim()) { setError("Please enter your full name."); return; }
-        if (!validateEmail(email)) { setError("Please enter a valid email address."); return; }
-        if (password.length < 8) { setError("Password must be at least 8 characters."); return; }
+        if (!fullName.trim()) { setError(t('auth.fullNameRequired')); return; }
+        if (!validateEmail(email)) { setError(t('auth.invalidEmail')); return; }
+        if (password.length < 8) { setError(t('auth.passwordMinLength')); return; }
 
         setError("");
         setIsLoading(true);
@@ -43,7 +45,7 @@ const Signup = ({ setCurrentPage }) => {
                 navigate("/dashboard", { replace: true });
             }
         } catch (error) {
-            setError(error.response?.data?.message || "Something went wrong, please try again!");
+            setError(error.response?.data?.message || t('common.somethingWentWrong'));
         } finally {
             setIsLoading(false);
         }
@@ -53,10 +55,10 @@ const Signup = ({ setCurrentPage }) => {
         <div className="w-full p-8 bg-white rounded-2xl">
             <div className="mb-6">
                 <h3 className="text-2xl font-bold tracking-tight text-[#454451]">
-                    Create your account
+                    {t('auth.signupTitle')}
                 </h3>
                 <p className="mt-1 text-sm text-[#777482]">
-                    Start practising for your next interview in minutes.
+                    {t('auth.signupSubtitle')}
                 </p>
             </div>
 
@@ -66,8 +68,8 @@ const Signup = ({ setCurrentPage }) => {
                 <Input
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    label="Full name"
-                    placeholder="Jane Doe"
+                    label={t('auth.fullNameLabel')}
+                    placeholder={t('auth.fullNamePlaceholder')}
                     type="text"
                     autoComplete="name"
                 />
@@ -75,8 +77,8 @@ const Signup = ({ setCurrentPage }) => {
                 <Input
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    label="Email address"
-                    placeholder="you@example.com"
+                    label={t('auth.emailLabel')}
+                    placeholder={t('auth.emailPlaceholder')}
                     type="email"
                     autoComplete="email"
                 />
@@ -84,8 +86,8 @@ const Signup = ({ setCurrentPage }) => {
                 <Input
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    label="Password"
-                    placeholder="At least 8 characters"
+                    label={t('auth.passwordLabel')}
+                    placeholder={t('auth.passwordMinPlaceholder')}
                     type="password"
                     autoComplete="new-password"
                 />
@@ -101,17 +103,17 @@ const Signup = ({ setCurrentPage }) => {
                     disabled={isLoading}
                     className="w-full rounded-xl bg-[#454451] py-3 font-semibold text-white transition-all duration-200 hover:bg-[#625D75] disabled:opacity-60"
                 >
-                    {isLoading ? <><Spinner /> Creating account...</> : 'Create account'}
+                    {isLoading ? <><Spinner /> {t('auth.creatingAccount')}</> : t('auth.signupButton')}
                 </button>
 
                 <p className="pt-2 text-center text-sm text-[#777482]">
-                    Already have an account?{" "}
+                    {t('auth.haveAccount')}{" "}
                     <button
                         type="button"
                         className="font-semibold text-[#82779F] hover:text-[#454451] hover:underline"
                         onClick={() => setCurrentPage("login")}
                     >
-                        Log in
+                        {t('auth.loginLink')}
                     </button>
                 </p>
             </form>

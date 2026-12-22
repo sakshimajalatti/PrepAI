@@ -6,6 +6,7 @@ const {
     generateMockInterviewQuestions,
     generateMockInterviewFeedback,
     generateStudyMaterial,
+    translateBatch,
 } = require("../controllers/aiController");
 const { protect } = require("../middlewares/authMiddleware");
 const validate = require("../middlewares/validate");
@@ -17,6 +18,7 @@ const {
     generateMockSchema,
     mockInterviewFeedbackSchema,
     studyMaterialSchema,
+    translateBatchSchema,
 } = require("../validators/aiValidators");
 
 const router = express.Router();
@@ -43,5 +45,6 @@ router.post(
     generateMockInterviewFeedback
 );
 router.post("/generate-study-material", validate({ body: studyMaterialSchema }), generateStudyMaterial);
+router.post("/translate-batch", validate({ body: translateBatchSchema }), translateBatch);
 
 module.exports = router;
