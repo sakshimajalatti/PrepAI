@@ -16,8 +16,6 @@ The app itself is a MERN stack (MongoDB, Express, React, Node). The rest of this
 - GitOps deployment
 - metrics, logs and dashboards
 
-[![CI](https://github.com/samarthjadhav2712/proprep-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/samarthjadhav2712/proprep-ai/actions/workflows/ci.yml)
-
 ---
 
 ## Features
