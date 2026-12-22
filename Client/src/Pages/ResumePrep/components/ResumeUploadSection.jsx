@@ -89,10 +89,13 @@ const SkillTagList = ({ items, tone = 'slate' }) => {
   )
 }
 
-const SectionHeading = ({ icon: Icon, title, count }) => (
+const SectionHeading = ({ icon, title, count }) => (
   <div className="mb-4 flex items-center gap-2.5">
     <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#F0ECF7] text-[#82779F]">
-      <Icon className="h-4 w-4" aria-hidden="true" />
+      {React.createElement(icon, {
+        className: 'h-4 w-4',
+        'aria-hidden': true,
+      })}
     </span>
 
     <h3 className="text-sm font-semibold text-[#454451]">{title}</h3>
