@@ -1,7 +1,9 @@
 const crypto = require("crypto");
 const Resume = require("../models/resume");
+const MockInterview = require("../models/mockInterview");
 const AppError = require("../utils/AppError");
 const storage = require("../services/storage");
+const { invalidateUserList } = require("../services/userLists");
 const { detectResumeType, RESUME_TYPES } = require("../middlewares/uploadMiddleware");
 const { extractResumeText, MAX_EXTRACTED_CHARS } = require("../services/resumeParser");
 const { runAIJob } = require("../services/queue/aiQueue");
@@ -11,6 +13,7 @@ const {
     roleSkillsRecommendationPrompt,
     skillGapAnalysisPrompt,
     personalizedInterviewPrepPrompt,
+    resumeMockInterviewQuestionsPrompt,
 } = require("../utils/prompts");
 
 // ---------- Normalization helpers (never trust raw LLM output) ----------
@@ -615,6 +618,71 @@ const generatePersonalizedPrep = async (req, res) => {
     res.status(200).json({ success: true, personalizedPrep });
 };
 
+// @desc    Start a personalized voice + body-language AI Mock Interview from the user's resume
+// @route   POST /api/v1/resumes/start-interview
+// @access  Private
+const startResumeInterview = async (req, res) => {
+    const resume = await Resume.findOne({ user: req.user.id });
+    if (!resume) {
+        throw AppError.badRequest("Please upload your resume before starting a resume-based interview.");
+    }
+
+    const targetRole =
+        resume.jobPreference?.role || resume.personalizedPrep?.targetRole || "Software Engineer";
+    const experienceLevel =
+        resume.jobPreference?.experienceLevel || resume.personalizedPrep?.experienceLevel || "0-2 years";
+    const selectedSkills = resume.jobPreference?.selectedSkills || [];
+    const safeCount = Math.max(5, Math.min(8, Number(req.body?.numberOfQuestions) || 6));
+
+    const prompt = resumeMockInterviewQuestionsPrompt({
+        role: targetRole,
+        experienceLevel,
+        parsedResume: resume.parsedData,
+        selectedSkills,
+        skillGap: resume.skillGapAnalysis,
+        numberOfQuestions: safeCount,
+    });
+
+    const data = await runAIJob(prompt, "array");
+    if (!Array.isArray(data)) {
+        throw createHttpError(502, "AI service returned an invalid resume interview questions response.");
+    }
+
+    const questions = data
+        .map((item) =>
+            typeof item === "string"
+                ? item.trim()
+                : typeof item?.question === "string"
+                  ? item.question.trim()
+                  : ""
+        )
+        .filter(Boolean)
+        .slice(0, safeCount);
+
+    if (questions.length < 5) {
+        throw createHttpError(502, "AI service returned too few interview questions. Please try again.");
+    }
+
+    const topicsSummary =
+        selectedSkills.length > 0
+            ? selectedSkills.slice(0, 6).join(", ")
+            : resume.parsedData?.technicalSkills?.slice(0, 6).join(", ") || "Resume projects & skills";
+
+    const mockInterview = await MockInterview.create({
+        user: req.user.id,
+        role: targetRole,
+        experience: experienceLevel,
+        topicsToFocus: topicsSummary,
+        note: `Personalized interview generated from resume (${resume.originalFilename || "resume"}).`,
+        source: "resume",
+        resumeId: resume._id,
+        questions,
+    });
+    await invalidateUserList("mock-interviews", req.user.id);
+
+    res.status(201).json({ success: true, mockInterview });
+};
+
 module.exports = {
     validateAndExtractResume,
     getMyResume,
@@ -626,4 +694,5 @@ module.exports = {
     updateJobPreference,
     analyzeSkillGap,
     generatePersonalizedPrep,
+    startResumeInterview,
 };

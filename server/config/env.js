@@ -60,6 +60,11 @@ const envSchema = z
         GROQ_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
         SARVAM_API_KEY: z.string().optional(),
 
+        // ---------- Body Language Analysis Service (Phase 1/2) ----------
+        BODY_LANGUAGE_SERVICE_URL: z.string().default("http://127.0.0.1:8100"),
+        BODY_LANGUAGE_TIMEOUT_MS: z.coerce.number().int().positive().default(8_000),
+        BODY_LANGUAGE_AUTO_START: z.stringbool().optional(),
+
         // ---------- Redis (Phase 3) ----------
         // Optional: without it the app still runs (in-memory rate limits, no
         // cache, AI calls made directly instead of through the queue).
@@ -151,6 +156,7 @@ const env = Object.freeze({
     ...parsed.data,
     COOKIE_SECURE: cookieSecure,
     COOKIE_SAMESITE: cookieSameSite,
+    BODY_LANGUAGE_AUTO_START: parsed.data.BODY_LANGUAGE_AUTO_START ?? parsed.data.NODE_ENV === "development",
     isProduction,
     isDevelopment: parsed.data.NODE_ENV === "development",
     isTest: parsed.data.NODE_ENV === "test",

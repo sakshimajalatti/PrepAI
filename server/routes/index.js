@@ -18,5 +18,6 @@ router.use("/mock-tests", require("./mockTestRoutes"));
 router.use("/mock-interviews", require("./mockInterviewRoutes"));
 router.use("/sarvam", require("./sarvamRoutes"));
 router.use("/resumes", require("./resumeRoutes"));
+router.use("/body-language", require("./bodyLanguageRoutes"));
 
 module.exports = router;

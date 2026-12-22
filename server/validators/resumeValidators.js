@@ -48,9 +48,20 @@ const personalizedQuestionsSchema = z.object({
         .default(3),
 });
 
+const startResumeInterviewSchema = z.object({
+    numberOfQuestions: z.coerce
+        .number({ error: "numberOfQuestions must be a number" })
+        .int()
+        .min(5, "Interview must have at least 5 questions")
+        .max(8, "Interview can have at most 8 questions")
+        .optional()
+        .default(6),
+});
+
 module.exports = {
     recommendSkillsSchema,
     updateJobPreferenceSchema,
     skillGapSchema,
     personalizedQuestionsSchema,
+    startResumeInterviewSchema,
 };

@@ -6,6 +6,8 @@ import DashboardLayout from '../../components/Layouts/DashboardLayout';
 import axiosInstance from '../../utils/axiosInstance';
 import { API_PATHS } from '../../utils/apiPath';
 import StudyMaterialSection from '../../components/StudyMaterial/StudyMaterialSection';
+import BodyLanguageMonitor from '../../components/BodyLanguage/BodyLanguageMonitor';
+import BodyLanguageReport from '../../components/BodyLanguage/BodyLanguageReport';
 import BackLink from '../../components/ui/BackLink';
 import EmptyState from '../../components/ui/EmptyState';
 import Spinner, { PageLoader } from '../../components/ui/Spinner';
@@ -28,6 +30,7 @@ const MockInterview = () => {
     const [isPlayingAudio, setIsPlayingAudio] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [feedback, setFeedback] = useState(null);
+    const [bodyLanguageSummary, setBodyLanguageSummary] = useState(null);
     const [errorMsg, setErrorMsg] = useState('');
     const [isLoading, setIsLoading] = useState(true);
     const [studyMaterial, setStudyMaterial] = useState(null);
@@ -39,6 +42,7 @@ const MockInterview = () => {
     const mediaStreamRef = useRef(null);
     const chunksRef = useRef([]);
     const activeAudioRef = useRef(null);
+    const bodyLanguageRef = useRef(null);
 
     const questions = interviewData?.questions || [];
     const currentQuestion = questions[currentQuestionIndex] || '';
@@ -51,6 +55,7 @@ const MockInterview = () => {
             const session = response.data?.mockInterview || null;
             setInterviewData(session);
             if (session?.feedback) setFeedback(session.feedback);
+            if (session?.bodyLanguageSummary) setBodyLanguageSummary(session.bodyLanguageSummary);
             if (session?.studyMaterial) setStudyMaterial(session.studyMaterial);
 
             // Answers are kept in localStorage until the interview is submitted, so a
@@ -179,9 +184,19 @@ const MockInterview = () => {
             setIsSubmitting(true);
             setErrorMsg('');
             stopActiveAudio();
+            const collectedSummary = bodyLanguageRef.current?.isActive()
+                ? await bodyLanguageRef.current.stopAndCollectSummary()
+                : null;
             const qaPairs = questions.map((question, index) => ({ question, userAnswer: answers[index] || '' }));
-            const response = await axiosInstance.post(API_PATHS.AI.GENERATE_MOCK_INTERVIEW_FEEDBACK, { interviewId, qaPairs });
+            const response = await axiosInstance.post(API_PATHS.AI.GENERATE_MOCK_INTERVIEW_FEEDBACK, {
+                interviewId,
+                qaPairs,
+                ...(collectedSummary ? { bodyLanguageSummary: collectedSummary } : {}),
+            });
             setFeedback(response.data?.feedback || null);
+            if (response.data?.bodyLanguageSummary || collectedSummary) {
+                setBodyLanguageSummary(response.data?.bodyLanguageSummary || collectedSummary);
+            }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch (error) {
             console.error('Feedback error:', error);
@@ -247,7 +262,9 @@ const MockInterview = () => {
                         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="card p-6 sm:p-8">
                             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                                 <div>
-                                    <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">AI mock interview</p>
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-brand-600">
+                                        {interviewData.source === 'resume' ? 'Resume-based AI interview' : 'AI mock interview'}
+                                    </p>
                                     <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{interviewData.role}</h1>
                                     <p className="mt-1 text-slate-600">{interviewData.topicsToFocus}</p>
                                 </div>
@@ -276,7 +293,12 @@ const MockInterview = () => {
                         </motion.div>
 
                         {!feedback && (
-                            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-6">
+                            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-6 space-y-5">
+                                <BodyLanguageMonitor
+                                    ref={bodyLanguageRef}
+                                    workflowContext={interviewData.source === 'resume' ? 'resume_interview' : 'mock_interview'}
+                                />
+
                                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
                                     {/* Interviewer */}
                                     <div className="card flex flex-col p-6 lg:col-span-3">
@@ -408,6 +430,11 @@ const MockInterview = () => {
                                             )}
                                         </div>
                                     </div>
+
+                                    <BodyLanguageReport
+                                        feedback={feedback}
+                                        bodyLanguageSummary={bodyLanguageSummary}
+                                    />
 
                                     {Array.isArray(feedback.perQuestionFeedback) && feedback.perQuestionFeedback.length > 0 && (
                                         <div>

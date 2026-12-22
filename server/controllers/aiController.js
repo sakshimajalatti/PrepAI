@@ -195,7 +195,7 @@ const generateMockInterviewQuestions = async (req, res) => {
 // @access Private
 const generateMockInterviewFeedback = async (req, res) => {
     try {
-        const { interviewId, qaPairs } = req.body;
+        const { interviewId, qaPairs, bodyLanguageSummary } = req.body;
 
         if (!interviewId || !Array.isArray(qaPairs) || qaPairs.length === 0) {
             return res.status(400).json({ message: "Please provide interviewId and qaPairs." });
@@ -220,12 +220,20 @@ const generateMockInterviewFeedback = async (req, res) => {
             return res.status(400).json({ message: "No valid question-answer pairs found." });
         }
 
+        const safeBodyLanguageSummary =
+            bodyLanguageSummary &&
+            typeof bodyLanguageSummary === "object" &&
+            !Array.isArray(bodyLanguageSummary)
+                ? bodyLanguageSummary
+                : interview.bodyLanguageSummary || null;
+
         const prompt = mockInterviewFeedbackPrompt({
             role: interview.role,
             experience: interview.experience,
             topicsToFocus: interview.topicsToFocus,
             note: interview.note,
             qaPairs: normalizedPairs,
+            bodyLanguageSummary: safeBodyLanguageSummary,
         });
 
         const feedback = await runAIJob(prompt, "object");
@@ -238,12 +246,19 @@ const generateMockInterviewFeedback = async (req, res) => {
         }
 
         interview.feedback = feedback;
+        if (safeBodyLanguageSummary) {
+            interview.bodyLanguageSummary = safeBodyLanguageSummary;
+        }
         interview.status = "completed";
         interview.completedAt = new Date();
         await interview.save();
         await invalidateUserList("mock-interviews", req.user.id); // status shown on dashboard changed
 
-        res.status(200).json({ success: true, feedback });
+        res.status(200).json({
+            success: true,
+            feedback,
+            bodyLanguageSummary: interview.bodyLanguageSummary || null,
+        });
     } catch (error) {
         req.log.error({ err: error }, "Error generating mock interview feedback");
         res.status(error.status || 500).json({ message: error.message || "Server Error" });

@@ -42,7 +42,15 @@ const makeStore = (prefix) => {
     });
 };
 
-const createLimiter = ({ name, windowMs, limit, message, keyGenerator, skipSuccessfulRequests = false }) =>
+const createLimiter = ({
+    name,
+    windowMs,
+    limit,
+    message,
+    keyGenerator,
+    skipSuccessfulRequests = false,
+    skip,
+}) =>
     rateLimit({
         windowMs,
         limit,
@@ -52,6 +60,7 @@ const createLimiter = ({ name, windowMs, limit, message, keyGenerator, skipSucce
         store: makeStore(name),
         passOnStoreError: true, // Redis hiccup -> allow the request (fail open)
         skipSuccessfulRequests,
+        ...(skip && { skip }),
         ...(keyGenerator && { keyGenerator }),
         // Answer in our standard error format (Retry-After is set by the library).
         handler: (req, res, next) => {
@@ -66,11 +75,26 @@ const createRateLimiters = () => {
 
     return {
         // Everything under /api: generous, just stops floods. Keyed by IP.
+        // Local webcam frame streaming uses its own dedicated limiter below so it
+        // never exhausts the global bucket and blocks voice STT or AI calls.
         global: createLimiter({
             name: "global",
             windowMs: 15 * 60 * 1000,
             limit: 300,
+            skip: (req) =>
+                req.method === "POST" && /\/body-language\/sessions\/[^/]+\/analyze-frame\/?$/.test(req.path),
             message: "Too many requests, please slow down.",
+        }),
+
+        // Body-language frame streaming: isolated bucket (per user) so continuous
+        // posture analysis never interferes with Sarvam STT or Groq requests.
+        // Runs after `protect`, so req.user is always present.
+        bodyLanguage: createLimiter({
+            name: "bodyLanguage",
+            windowMs: 60 * 1000,
+            limit: 120,
+            keyGenerator: (req) => `user:${req.user.id}`,
+            message: "Body language frame rate exceeded. Slowing down briefly.",
         }),
 
         // Login/register: strict, and only FAILED attempts count

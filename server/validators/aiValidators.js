@@ -40,6 +40,8 @@ const mockInterviewFeedbackSchema = z.object({
         )
         .min(1, "At least one answer is required")
         .max(20),
+    // Optional MediaPipe session summary collected during the mock interview (Phase 2).
+    bodyLanguageSummary: z.any().optional(),
 });
 
 const studyMaterialSchema = z.object({

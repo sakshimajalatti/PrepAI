@@ -21,6 +21,7 @@ const { connectRedis, disconnectRedis } = require("./config/redis");
 const { initRateLimiters } = require("./middlewares/rateLimiter");
 const { initAIQueue, startAIWorker, closeAIQueue } = require("./services/queue/aiQueue");
 const { initStorage } = require("./services/storage");
+const { startBodyLanguageService, stopBodyLanguageService } = require("./services/bodyLanguageProcess");
 const app = require("./app");
 
 const SHUTDOWN_TIMEOUT_MS = 25_000;
@@ -50,6 +51,7 @@ const start = async () => {
 
     const server = app.listen(env.PORT, () => {
         logger.info(`Server listening on port ${env.PORT} (${env.NODE_ENV})`);
+        startBodyLanguageService(); // optional dev helper: auto-starts local MediaPipe service
     });
 
     // Keep idle connections open longer than a typical load balancer's idle
@@ -80,6 +82,7 @@ const start = async () => {
                 // finish in-flight work (worker.close waits for active jobs),
                 // then close the connections that work depended on.
                 await closeAIQueue();
+                stopBodyLanguageService();
                 await disconnectRedis();
                 await disconnectDB();
                 logger.info("Shutdown complete");

@@ -1,4 +1,5 @@
 import React, { useId, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import {
   AlertCircle,
@@ -6,6 +7,7 @@ import {
   Code2,
   FolderGit2,
   MessageSquare,
+  Mic,
   Sparkles,
   Target,
 } from 'lucide-react'
@@ -129,6 +131,7 @@ const PersonalizedPrepSection = ({
   onGoToUpload,
   onGoToRole,
 }) => {
+  const navigate = useNavigate()
   const [selectedCategories, setSelectedCategories] = useState([
     'technical',
     'project_experience',
@@ -141,6 +144,8 @@ const PersonalizedPrepSection = ({
     'advanced',
   ])
   const [questionsPerCategory, setQuestionsPerCategory] = useState(3)
+  const [interviewQuestionCount, setInterviewQuestionCount] = useState(6)
+  const [startingInterview, setStartingInterview] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [error, setError] = useState('')
 
@@ -163,6 +168,30 @@ const PersonalizedPrepSection = ({
       setList(list.filter((x) => x !== value))
     } else {
       setList([...list, value])
+    }
+  }
+
+  const handleStartResumeInterview = async () => {
+    if (startingInterview) return
+    setError('')
+    setStartingInterview(true)
+    try {
+      const res = await axiosInstance.post(API_PATHS.RESUME.START_INTERVIEW, {
+        numberOfQuestions: interviewQuestionCount,
+      })
+      const created = res.data?.mockInterview
+      if (!created?._id) {
+        throw new Error('Could not create your resume-based interview session.')
+      }
+      toast.success('Resume-based interview ready!')
+      navigate(`/ai-mock-interview/${created._id}`)
+    } catch (err) {
+      const message =
+        err.response?.data?.message || err.message || 'Failed to start resume-based interview.'
+      setError(message)
+      toast.error(message)
+    } finally {
+      setStartingInterview(false)
     }
   }
 
@@ -395,6 +424,50 @@ const PersonalizedPrepSection = ({
           ))}
         </div>
       )}
+
+      {/* Start Resume-Based AI Interview (Phase 3) */}
+      <div className="card border-brand-200 bg-gradient-to-r from-brand-50/70 via-white to-white p-5 sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
+              <Mic className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Start Resume-Based Interview
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Launch a live voice interview tailored to your resume, projects, and target skills — with optional real-time upper-body posture and gesture tracking.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            <select
+              aria-label="Number of interview questions"
+              value={interviewQuestionCount}
+              onChange={(e) => setInterviewQuestionCount(Number(e.target.value))}
+              disabled={startingInterview}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-700 outline-none focus:border-brand-500"
+            >
+              {[5, 6, 7, 8].map((n) => (
+                <option key={n} value={n}>
+                  {n} questions
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleStartResumeInterview}
+              disabled={startingInterview}
+              className="btn-primary whitespace-nowrap"
+            >
+              {startingInterview ? <Spinner /> : <Mic className="h-4 w-4" aria-hidden="true" />}
+              {startingInterview ? 'Preparing interview...' : 'Start Resume-Based Interview'}
+            </button>
+          </div>
+        </div>
+      </div>
 
       {/* Results + Filter Bar */}
       {!generating && questions.length > 0 && (

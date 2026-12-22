@@ -44,6 +44,7 @@ const getMyMockInterviews = async (req, res) => {
             experience: 1,
             topicsToFocus: 1,
             note: 1,
+            source: 1,
             status: 1,
             questionCount: { $size: { $ifNull: ["$questions", []] } },
         },

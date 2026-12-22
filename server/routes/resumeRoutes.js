@@ -10,6 +10,7 @@ const {
     updateJobPreference,
     analyzeSkillGap,
     generatePersonalizedPrep,
+    startResumeInterview,
 } = require("../controllers/resumeController");
 const { protect } = require("../middlewares/authMiddleware");
 const { resumeUpload } = require("../middlewares/uploadMiddleware");
@@ -21,6 +22,7 @@ const {
     updateJobPreferenceSchema,
     skillGapSchema,
     personalizedQuestionsSchema,
+    startResumeInterviewSchema,
 } = require("../validators/resumeValidators");
 
 const router = express.Router();
@@ -60,6 +62,13 @@ router.post(
     aiQuota,
     validate({ body: personalizedQuestionsSchema }),
     generatePersonalizedPrep
+);
+router.post(
+    "/start-interview",
+    limit("ai"),
+    aiQuota,
+    validate({ body: startResumeInterviewSchema }),
+    startResumeInterview
 );
 
 module.exports = router;

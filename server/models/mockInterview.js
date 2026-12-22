@@ -7,6 +7,16 @@ const mockInterviewSchema = new mongoose.Schema(
         experience: { type: String, required: true },
         topicsToFocus: { type: String, required: true },
         note: { type: String, default: "" },
+        source: {
+            type: String,
+            enum: ["standard", "resume"],
+            default: "standard",
+        },
+        resumeId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Resume",
+            default: null,
+        },
         questions: {
             type: [String],
             default: [],
@@ -17,6 +27,10 @@ const mockInterviewSchema = new mongoose.Schema(
             default: "in-progress",
         },
         feedback: {
+            type: mongoose.Schema.Types.Mixed,
+            default: null,
+        },
+        bodyLanguageSummary: {
             type: mongoose.Schema.Types.Mixed,
             default: null,
         },

@@ -52,6 +52,15 @@ export const API_PATHS = {
         STT: "/api/v1/sarvam/stt",
     },
 
+    BODY_LANGUAGE: {
+        HEALTH: "/api/v1/body-language/health",
+        CREATE_SESSION: "/api/v1/body-language/sessions",
+        CALIBRATE: (id) => `/api/v1/body-language/sessions/${encodeURIComponent(id)}/calibrate`,
+        ANALYZE_FRAME: (id) => `/api/v1/body-language/sessions/${encodeURIComponent(id)}/analyze-frame`,
+        SUMMARY: (id) => `/api/v1/body-language/sessions/${encodeURIComponent(id)}/summary`,
+        CLOSE: (id) => `/api/v1/body-language/sessions/${encodeURIComponent(id)}`,
+    },
+
     RESUME: {
         ME: "/api/v1/resumes/me",
         UPLOAD: "/api/v1/resumes/upload",
@@ -61,5 +70,6 @@ export const API_PATHS = {
         JOB_PREFERENCE: "/api/v1/resumes/job-preference",
         ANALYZE_SKILL_GAP: "/api/v1/resumes/analyze-skill-gap",
         GENERATE_PREP: "/api/v1/resumes/generate-prep",
+        START_INTERVIEW: "/api/v1/resumes/start-interview",
     }
 };
