@@ -24,7 +24,7 @@ const Avatar = ({ src, name, size = 'md' }) => {
     return (
         <span
             aria-hidden="true"
-            className={`${sizes[size]} inline-flex shrink-0 items-center justify-center rounded-full bg-brand-100 font-semibold text-brand-700 ring-2 ring-white`}
+            className={`${sizes[size]} inline-flex shrink-0 items-center justify-center rounded-full bg-[#DCD8EB] font-semibold text-[#62577F] ring-2 ring-white`}
         >
             {getInitials(name) || '?'}
         </span>

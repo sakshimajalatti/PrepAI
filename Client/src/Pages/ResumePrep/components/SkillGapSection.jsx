@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react'
 import toast from 'react-hot-toast'
 import {
@@ -29,6 +30,7 @@ const MatchRing = ({ percentage }) => {
   const circumference = 2 * Math.PI * radius
   const strokeDashoffset = circumference - (safePct / 100) * circumference
 
+  // Original chart colours preserved
   const colorClass =
     safePct >= 75
       ? 'text-emerald-500'
@@ -73,17 +75,22 @@ const MatchRing = ({ percentage }) => {
             className={`${colorClass} transition-all duration-700 ease-out`}
           />
         </svg>
+
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-2xl font-bold text-slate-900">{safePct}%</span>
-          <span className="text-[10px] font-medium uppercase tracking-wide text-slate-400">Match</span>
+          <span className="text-2xl font-bold text-[#454451]">{safePct}%</span>
+          <span className="text-[10px] font-medium uppercase tracking-wide text-[#A09BAE]">
+            Match
+          </span>
         </div>
       </div>
-      <span className="mt-2 text-xs font-semibold text-slate-700">{label}</span>
+
+      <span className="mt-2 text-xs font-semibold text-[#62577F]">{label}</span>
     </div>
   )
 }
 
 const SkillBucketCard = ({ title, icon: Icon, items, accent }) => {
+  // Original skill category colours preserved
   const styles = {
     emerald: {
       iconBg: 'bg-emerald-50 text-emerald-600',
@@ -101,18 +108,23 @@ const SkillBucketCard = ({ title, icon: Icon, items, accent }) => {
       chip: 'bg-rose-50 text-rose-800 border-rose-200',
     },
   }
+
   const st = styles[accent] || styles.emerald
 
   return (
-    <div className="card flex flex-col p-5">
+    <div className="flex flex-col rounded-2xl border border-[#E5E0EF] bg-white p-5 shadow-sm">
       <div className="mb-4 flex items-center gap-2.5">
         <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${st.iconBg}`}>
           {Icon && <Icon className="h-4.5 w-4.5" aria-hidden="true" />}
         </span>
+
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+          <h3 className="text-sm font-semibold text-[#454451]">{title}</h3>
         </div>
-        <span className="badge bg-slate-100 text-slate-700">{items.length}</span>
+
+        <span className="rounded-full bg-[#F0ECF7] px-2.5 py-1 text-xs font-semibold text-[#62577F]">
+          {items.length}
+        </span>
       </div>
 
       {items.length > 0 ? (
@@ -120,29 +132,37 @@ const SkillBucketCard = ({ title, icon: Icon, items, accent }) => {
           {items.map((item) => (
             <div
               key={item.skill}
-              className={`rounded-lg border ${st.border} bg-white p-3`}
+              className={`rounded-xl border ${st.border} bg-white p-3`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${st.chip}`}>
                   {item.skill}
                 </span>
-                <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+
+                <span className="text-[11px] font-medium uppercase tracking-wide text-[#A09BAE]">
                   {item.category}
                 </span>
               </div>
+
               {item.evidence && (
-                <p className="mt-2 text-xs leading-relaxed text-slate-600">{item.evidence}</p>
+                <p className="mt-2 text-xs leading-relaxed text-[#777482]">
+                  {item.evidence}
+                </p>
               )}
+
               {item.suggestion && (
-                <p className="mt-1.5 text-xs font-medium text-slate-700">
-                  Tip: <span className="font-normal text-slate-600">{item.suggestion}</span>
+                <p className="mt-1.5 text-xs font-medium text-[#454451]">
+                  Tip:{' '}
+                  <span className="font-normal text-[#777482]">
+                    {item.suggestion}
+                  </span>
                 </p>
               )}
             </div>
           ))}
         </div>
       ) : (
-        <p className="rounded-lg border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-400">
+        <p className="rounded-xl border border-dashed border-[#E5E0EF] px-3 py-6 text-center text-xs text-[#A09BAE]">
           No skills in this category.
         </p>
       )}
@@ -170,16 +190,19 @@ const SkillGapSection = ({
   const handleAnalyze = async () => {
     setError('')
     setLoading(true)
+
     try {
       const res = await axiosInstance.post(API_PATHS.RESUME.ANALYZE_SKILL_GAP, {
         role: targetRole,
         selectedSkills: targetSkills,
       })
+
       onAnalysisComplete(res.data?.skillGapAnalysis)
       toast.success('Skill gap analysis complete!')
     } catch (err) {
       const message =
         err.response?.data?.message || 'Failed to analyze skill gap. Please try again.'
+
       setError(message)
       toast.error(message)
     } finally {
@@ -194,7 +217,11 @@ const SkillGapSection = ({
         title="Upload your resume first"
         description="We need your parsed resume to compare your skills and projects against your target job role."
         action={
-          <button type="button" className="btn-primary" onClick={onGoToUpload}>
+          <button
+            type="button"
+            className="rounded-xl bg-[#625D75] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#454451]"
+            onClick={onGoToUpload}
+          >
             Go to Resume Upload
           </button>
         }
@@ -209,7 +236,11 @@ const SkillGapSection = ({
         title="Select a job role & target skills"
         description="Choose your desired role and generate AI skill recommendations before running gap analysis."
         action={
-          <button type="button" className="btn-primary" onClick={onGoToRole}>
+          <button
+            type="button"
+            className="rounded-xl bg-[#625D75] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#454451]"
+            onClick={onGoToRole}
+          >
             Go to Job Role & Skills
           </button>
         }
@@ -222,21 +253,26 @@ const SkillGapSection = ({
   const missing = analysis?.missingSkills || []
   const totalSkills = matched.length + improve.length + missing.length
 
-  const pctSegment = (count) => (totalSkills > 0 ? `${(count / totalSkills) * 100}%` : '0%')
+  const pctSegment = (count) =>
+    totalSkills > 0 ? `${(count / totalSkills) * 100}%` : '0%'
 
   return (
     <div className="space-y-6">
+
       {/* Action Header */}
-      <div className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 rounded-2xl border border-[#E5E0EF] bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            Skill Gap Analysis: <span className="text-brand-700">{targetRole}</span>
+          <h2 className="text-base font-semibold text-[#454451]">
+            Skill Gap Analysis:{' '}
+            <span className="text-[#82779F]">{targetRole}</span>
           </h2>
-          <p className="mt-0.5 text-sm text-slate-500">
+
+          <p className="mt-1 text-sm leading-relaxed text-[#777482]">
             Comparing your resume against {targetSkills.length} selected target skill
             {targetSkills.length === 1 ? '' : 's'}.
+
             {analysis?.analyzedAt && (
-              <span className="ml-1 text-slate-400">
+              <span className="ml-1 text-[#A09BAE]">
                 · Last analyzed {formatDate(analysis.analyzedAt)}
               </span>
             )}
@@ -245,7 +281,7 @@ const SkillGapSection = ({
 
         <button
           type="button"
-          className="btn-primary shrink-0"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#625D75] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#454451] disabled:cursor-not-allowed disabled:opacity-60"
           onClick={handleAnalyze}
           disabled={loading}
         >
@@ -254,7 +290,12 @@ const SkillGapSection = ({
           ) : (
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
           )}
-          {loading ? 'Analyzing resume...' : hasAnalysis ? 'Re-analyze Gap' : 'Analyze Skill Gap'}
+
+          {loading
+            ? 'Analyzing resume...'
+            : hasAnalysis
+              ? 'Re-analyze Gap'
+              : 'Analyze Skill Gap'}
         </button>
       </div>
 
@@ -270,29 +311,42 @@ const SkillGapSection = ({
 
       {/* Loading skeleton */}
       {loading && (
-        <div className="card animate-pulse space-y-4 p-6" aria-hidden="true">
+        <div
+          className="animate-pulse space-y-4 rounded-2xl border border-[#E5E0EF] bg-white p-6 shadow-sm"
+          aria-hidden="true"
+        >
           <div className="flex items-center gap-6">
-            <div className="h-28 w-28 rounded-full bg-slate-200" />
+            <div className="h-28 w-28 rounded-full bg-[#EAE6F1]" />
+
             <div className="flex-1 space-y-3">
-              <div className="h-4 w-1/2 rounded bg-slate-200" />
-              <div className="h-3 w-5/6 rounded bg-slate-100" />
-              <div className="h-3 w-full rounded-full bg-slate-100" />
+              <div className="h-4 w-1/2 rounded bg-[#EAE6F1]" />
+              <div className="h-3 w-5/6 rounded bg-[#F0ECF7]" />
+              <div className="h-3 w-full rounded-full bg-[#F0ECF7]" />
             </div>
           </div>
         </div>
       )}
 
       {!loading && !hasAnalysis && (
-        <div className="card flex flex-col items-center justify-center px-6 py-12 text-center">
-          <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E5E0EF] bg-white px-6 py-12 text-center shadow-sm">
+          <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#F0ECF7] text-[#82779F]">
             <TrendingUp className="h-6 w-6" aria-hidden="true" />
           </span>
-          <h3 className="text-base font-semibold text-slate-900">Ready to evaluate your fit</h3>
-          <p className="mt-1 max-w-md text-sm text-slate-500">
+
+          <h3 className="text-base font-semibold text-[#454451]">
+            Ready to evaluate your fit
+          </h3>
+
+          <p className="mt-1 max-w-md text-sm leading-relaxed text-[#777482]">
             AI will semantically compare your resume experience, projects, and listed skills against{' '}
-            <strong>{targetRole}</strong> requirements.
+            <strong className="text-[#62577F]">{targetRole}</strong> requirements.
           </p>
-          <button type="button" className="btn-primary mt-5" onClick={handleAnalyze}>
+
+          <button
+            type="button"
+            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#625D75] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#454451]"
+            onClick={handleAnalyze}
+          >
             Run Skill Gap Analysis
           </button>
         </div>
@@ -302,27 +356,35 @@ const SkillGapSection = ({
       {!loading && hasAnalysis && (
         <>
           {/* Match Score Overview */}
-          <div className="card p-6">
+          <div className="rounded-2xl border border-[#E5E0EF] bg-white p-6 shadow-sm">
             <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
               <MatchRing percentage={analysis.matchPercentage} />
 
               <div className="w-full flex-1">
-                <h3 className="text-sm font-semibold text-slate-900">Readiness Summary</h3>
-                <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                <h3 className="text-sm font-semibold text-[#454451]">
+                  Readiness Summary
+                </h3>
+
+                <p className="mt-1 text-sm leading-relaxed text-[#777482]">
                   {analysis.summary || 'Analysis completed for your selected role and skills.'}
                 </p>
 
-                {/* Stacked progress bar */}
+                {/* Original chart colours preserved */}
                 <div className="mt-4">
-                  <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                  <div
+                    className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100"
+                    aria-hidden="true"
+                  >
                     <div
                       className="bg-emerald-500 transition-all duration-500"
                       style={{ width: pctSegment(matched.length) }}
                     />
+
                     <div
                       className="bg-amber-400 transition-all duration-500"
                       style={{ width: pctSegment(improve.length) }}
                     />
+
                     <div
                       className="bg-rose-500 transition-all duration-500"
                       style={{ width: pctSegment(missing.length) }}
@@ -334,10 +396,12 @@ const SkillGapSection = ({
                       <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
                       {matched.length} Present
                     </span>
+
                     <span className="inline-flex items-center gap-1.5 font-medium text-amber-700">
                       <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
                       {improve.length} Needs improvement
                     </span>
+
                     <span className="inline-flex items-center gap-1.5 font-medium text-rose-700">
                       <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
                       {missing.length} Missing
@@ -348,7 +412,7 @@ const SkillGapSection = ({
             </div>
           </div>
 
-          {/* 3 Categorized Skill Buckets */}
+          {/* Three Categorized Skill Cards */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
             <SkillBucketCard
               title="Present in Resume"
@@ -356,12 +420,14 @@ const SkillGapSection = ({
               items={matched}
               accent="emerald"
             />
+
             <SkillBucketCard
               title="Needs Improvement"
               icon={AlertTriangle}
               items={improve}
               accent="amber"
             />
+
             <SkillBucketCard
               title="Missing Skills"
               icon={XCircle}
@@ -372,10 +438,13 @@ const SkillGapSection = ({
 
           {/* Personalized Improvement Suggestions */}
           {analysis.suggestions?.length > 0 && (
-            <div className="card p-5 sm:p-6">
+            <div className="rounded-2xl border border-[#E5E0EF] bg-white p-5 shadow-sm sm:p-6">
               <div className="mb-4 flex items-center gap-2">
-                <Lightbulb className="h-5 w-5 text-brand-600" aria-hidden="true" />
-                <h3 className="text-base font-semibold text-slate-900">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#F0ECF7] text-[#82779F]">
+                  <Lightbulb className="h-5 w-5" aria-hidden="true" />
+                </span>
+
+                <h3 className="text-base font-semibold text-[#454451]">
                   Personalized Suggestions to Close Your Gaps
                 </h3>
               </div>
@@ -384,25 +453,30 @@ const SkillGapSection = ({
                 {analysis.suggestions.map((item, idx) => (
                   <div
                     key={`${item.title}-${idx}`}
-                    className="rounded-lg border border-slate-200 bg-slate-50/70 p-4"
+                    className="rounded-xl border border-[#E5E0EF] bg-[#FAF9FC] p-4"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                      <p className="text-sm font-semibold text-[#454451]">
+                        {item.title}
+                      </p>
+
                       <span
-                        className={`badge shrink-0 capitalize ${PRIORITY_BADGE[item.priority] || PRIORITY_BADGE.medium}`}
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${PRIORITY_BADGE[item.priority] || PRIORITY_BADGE.medium}`}
                       >
                         {item.priority}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#777482]">
                       {item.description}
                     </p>
+
                     {item.relatedSkills?.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {item.relatedSkills.map((sk) => (
                           <span
                             key={sk}
-                            className="rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-brand-700 ring-1 ring-brand-200"
+                            className="rounded-md bg-[#F0ECF7] px-2 py-1 text-[11px] font-medium text-[#62577F]"
                           >
                             {sk}
                           </span>
@@ -417,7 +491,11 @@ const SkillGapSection = ({
 
           {onNext && (
             <div className="flex justify-end">
-              <button type="button" className="btn-primary" onClick={onNext}>
+              <button
+                type="button"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#625D75] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#454451]"
+                onClick={onNext}
+              >
                 Generate Personalized Interview Prep
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>

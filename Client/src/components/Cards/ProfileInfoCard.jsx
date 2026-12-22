@@ -1,95 +1,115 @@
+
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronDown, FileText, LayoutDashboard, LogOut } from 'lucide-react';
+import { ChevronDown, UserRound, Settings, LogOut } from 'lucide-react';
+
 import { UserContext } from '../../context/user-context';
 import axiosInstance from '../../utils/axiosInstance';
 import { API_PATHS } from '../../utils/apiPath';
 import Avatar from '../ui/Avatar';
 
-/** Avatar button that opens an account menu (dashboard link + log out). */
 const ProfileInfoCard = () => {
     const { user, clearUser } = useContext(UserContext);
     const navigate = useNavigate();
-    const [open, setOpen] = useState(false);
-    const menuRef = useRef(null);
+    const [isOpen, setIsOpen] = useState(false);
+    const dropdownRef = useRef(null);
 
-    // Close on outside click or Escape.
     useEffect(() => {
-        if (!open) return undefined;
-        const onClick = (e) => {
-            if (menuRef.current && !menuRef.current.contains(e.target)) setOpen(false);
+        const handleClickOutside = (event) => {
+            if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+                setIsOpen(false);
+            }
         };
-        const onKey = (e) => e.key === 'Escape' && setOpen(false);
-        document.addEventListener('mousedown', onClick);
-        document.addEventListener('keydown', onKey);
+
+        const handleEscape = (event) => {
+            if (event.key === 'Escape') setIsOpen(false);
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleEscape);
+
         return () => {
-            document.removeEventListener('mousedown', onClick);
-            document.removeEventListener('keydown', onKey);
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleEscape);
         };
-    }, [open]);
+    }, []);
 
     const handleLogout = async () => {
         try {
-            // Revoke the refresh token server-side and clear the httpOnly cookie
-            // (JavaScript can't delete an httpOnly cookie itself).
             await axiosInstance.post(API_PATHS.AUTH.LOGOUT);
-        } catch {
-            // Log out locally even if the server call fails.
+        } catch (error) {
+            console.error('Logout error:', error);
+        } finally {
+            localStorage.removeItem('token');
+            clearUser();
+            navigate('/');
         }
-        localStorage.clear();
-        clearUser();
-        navigate('/');
     };
 
     if (!user) return null;
 
     return (
-        <div className="relative" ref={menuRef}>
+        <div className="relative" ref={dropdownRef}>
             <button
                 type="button"
-                onClick={() => setOpen((v) => !v)}
-                aria-haspopup="menu"
-                aria-expanded={open}
-                className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 transition-colors hover:bg-slate-100"
+                onClick={() => setIsOpen((prev) => !prev)}
+                className="flex items-center gap-2 rounded-xl px-2 py-1.5 transition hover:bg-[#F1EDF7]"
+                aria-expanded={isOpen}
+                aria-label="Open profile menu"
             >
-                <Avatar src={user.profileImageUrl} name={user.name} />
-                <span className="hidden max-w-[10rem] truncate text-sm font-medium text-slate-700 sm:block">{user.name}</span>
-                <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                <Avatar
+                    imageUrl={user.profileImageUrl}
+                    name={user.name}
+                    size="sm"
+                />
+                <span className="hidden text-sm font-semibold text-[#454451] sm:block">
+                    {user.name}
+                </span>
+                <ChevronDown
+                    size={16}
+                    className={`text-[#777482] transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                />
             </button>
 
-            {open && (
-                <div
-                    role="menu"
-                    className="animate-scale-up absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
-                >
-                    <div className="border-b border-slate-100 px-4 py-3">
-                        <p className="truncate text-sm font-semibold text-slate-900">{user.name}</p>
-                        {user.email && <p className="truncate text-xs text-slate-500">{user.email}</p>}
+            {isOpen && (
+                <div className="absolute right-0 top-full z-50 mt-3 w-64 overflow-hidden rounded-2xl border border-[#E5E0EF] bg-white shadow-xl">
+                    <div className="border-b border-[#EAE5F0] bg-[#F8F6FB] p-4">
+                        <p className="truncate text-sm font-semibold text-[#454451]">
+                            {user.name}
+                        </p>
+                        <p className="mt-1 truncate text-xs text-[#777482]">
+                            {user.email}
+                        </p>
                     </div>
-                    <div className="p-1">
+
+                    <div className="p-2">
                         <Link
-                            to="/dashboard"
-                            role="menuitem"
-                            onClick={() => setOpen(false)}
-                            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                            to="/my-profile"
+                            onClick={() => setIsOpen(false)}
+                            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#454451] transition hover:bg-[#F1EDF7]"
                         >
-                            <LayoutDashboard className="h-4 w-4 text-slate-400" aria-hidden="true" /> Dashboard
+                            <UserRound size={18} className="text-[#82779F]" />
+                            My Profile
                         </Link>
+
                         <Link
-                            to="/resume-prep"
-                            role="menuitem"
-                            onClick={() => setOpen(false)}
-                            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                            to="/account-settings"
+                            onClick={() => setIsOpen(false)}
+                            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#454451] transition hover:bg-[#F1EDF7]"
                         >
-                            <FileText className="h-4 w-4 text-slate-400" aria-hidden="true" /> Resume Prep
+                            <Settings size={18} className="text-[#82779F]" />
+                            Account Settings
                         </Link>
+
+                        <div className="my-2 border-t border-[#EAE5F0]" />
+
                         <button
                             type="button"
-                            role="menuitem"
                             onClick={handleLogout}
-                            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-rose-600 hover:bg-rose-50"
+                            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-red-600 transition hover:bg-red-50"
                         >
-                            <LogOut className="h-4 w-4" aria-hidden="true" /> Log out
+                            <LogOut size={18} />
+                            Logout
                         </button>
                     </div>
                 </div>

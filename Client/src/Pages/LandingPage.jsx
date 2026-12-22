@@ -2,7 +2,8 @@ import React, { useContext, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-    ArrowRight, BookOpenCheck, CheckCircle2, GraduationCap, ListChecks, Mic, Pin, Sparkles, Target,
+    ArrowRight, BookOpenCheck, CheckCircle2, GraduationCap,
+    ListChecks, Mic, Pin, Sparkles, Target,
 } from 'lucide-react';
 
 import { APP_FEATURES } from '../utils/data';
@@ -15,57 +16,78 @@ import Logo from '../components/ui/Logo';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 
 const FEATURE_ICONS = {
-    qa: Target, explain: Sparkles, pin: Pin, mcq: ListChecks, voice: Mic, study: GraduationCap,
+    qa: Target,
+    explain: Sparkles,
+    pin: Pin,
+    mcq: ListChecks,
+    voice: Mic,
+    study: GraduationCap,
 };
 
 const STEPS = [
-    { title: 'Tell us the role', text: 'Target role, years of experience and the topics you want to focus on.' },
-    { title: 'Practise your way', text: 'Q&A sessions, MCQ mock tests or a spoken mock interview: all generated for you.' },
-    { title: 'Improve with feedback', text: 'Scores, explanations, ideal answers and a study plan for your weak spots.' },
+    { title: 'Tell us your goal', text: 'Choose your dream role, experience level and topics you want to master.' },
+    { title: 'Practice your way', text: 'Explore personalised questions, mock tests and realistic voice interviews.' },
+    { title: 'Grow with feedback', text: 'Understand your strengths, improve weak areas and become interview-ready.' },
 ];
 
-const fadeUp = { hidden: { opacity: 0, y: 16 }, visible: { opacity: 1, y: 0 } };
+const fadeUp = {
+    hidden: { opacity: 0, y: 20 },
+    visible: { opacity: 1, y: 0 },
+};
 
-/** Static, illustrative preview of a session page (not live data). */
 const ProductPreview = () => (
-    <div className="mx-auto w-full max-w-5xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/10" aria-hidden="true">
-        <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
-            <span className="h-3 w-3 rounded-full bg-slate-300" />
-            <span className="h-3 w-3 rounded-full bg-slate-300" />
-            <span className="h-3 w-3 rounded-full bg-slate-300" />
-            <span className="ml-4 hidden rounded-md bg-white px-3 py-1 text-xs text-slate-400 ring-1 ring-slate-200 sm:block">/interview-prep/backend-developer</span>
+    <div className="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-[#E5E1ED] bg-white shadow-2xl shadow-[#49445C]/10">
+        <div className="flex items-center gap-2 border-b border-[#EEEAF3] bg-[#F8F7FA] px-5 py-4">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#D6CDE9]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#D6CDE9]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#D6CDE9]" />
+            <span className="ml-4 hidden rounded-full bg-white px-4 py-1.5 text-xs text-[#888397] sm:block">
+                proprep.ai / interview-prep
+            </span>
         </div>
-        <div className="grid gap-6 p-6 md:grid-cols-5 md:p-8">
-            <div className="md:col-span-3">
-                <div className="rounded-xl border border-slate-200 p-5">
-                    <p className="text-lg font-bold text-slate-900">Backend Developer</p>
-                    <p className="mt-1 text-sm text-slate-500">Node.js, MongoDB, System Design</p>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                        <span className="badge bg-slate-100 text-slate-700">2 years</span>
-                        <span className="badge bg-brand-50 text-brand-700">10 Q&A</span>
+
+        <div className="grid gap-5 bg-[#F8F7FA] p-5 md:grid-cols-5 md:p-7">
+            <div className="space-y-3 md:col-span-3">
+                <div className="rounded-2xl border border-[#EAE6F0] bg-white p-5">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-[#9B91B4]">
+                        Your practice session
+                    </p>
+                    <p className="mt-2 text-xl font-bold text-[#393744]">Backend Developer</p>
+                    <p className="mt-1 text-sm text-[#888397]">Node.js · MongoDB · System Design</p>
+                    <div className="mt-4 flex gap-2">
+                        <span className="rounded-full bg-[#F1EFF7] px-3 py-1 text-xs text-[#655D7A]">2 years</span>
+                        <span className="rounded-full bg-[#EAE6F4] px-3 py-1 text-xs text-[#766A9D]">10 Q&A</span>
                     </div>
                 </div>
+
                 {[
-                    'How does the Node.js event loop handle I/O without blocking?',
-                    'When would you choose cursor pagination over offset pagination?',
-                    'Explain how you would design a rate limiter shared across servers.',
+                    'How does the Node.js event loop work?',
+                    'When would you choose cursor pagination?',
+                    'How would you design a rate limiter?',
                 ].map((q, i) => (
-                    <div key={q} className={`mt-3 flex items-start justify-between gap-3 rounded-xl border p-4 ${i === 0 ? 'border-brand-200 bg-brand-50/40' : 'border-slate-200'}`}>
-                        <p className="text-sm font-medium text-slate-800"><span className="mr-2 text-slate-400">Q{i + 1}</span>{q}</p>
-                        <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-700"><Sparkles className="h-3.5 w-3.5" /> Explain</span>
+                    <div key={q} className="flex items-start justify-between gap-3 rounded-xl border border-[#EAE6F0] bg-white p-4 transition hover:border-[#BDB3D6]">
+                        <p className="text-sm font-medium text-[#514D5E]">
+                            <span className="mr-2 text-[#A69DB8]">0{i + 1}</span>{q}
+                        </p>
+                        <Sparkles className="h-4 w-4 shrink-0 text-[#9587BA]" />
                     </div>
                 ))}
             </div>
-            <div className="rounded-xl bg-slate-900 p-5 text-slate-100 md:col-span-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-brand-300">Concept explanation</p>
-                <p className="mt-2 font-semibold">The event loop</p>
-                <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                    Node runs your JavaScript on one thread. Slow work like disk and network I/O is handed to the operating system, and its callback is queued when it finishes...
+
+            <div className="rounded-2xl bg-[#454451] p-6 text-white md:col-span-2">
+                <span className="text-xs font-semibold uppercase tracking-widest text-[#C9C0DF]">
+                    AI concept explanation
+                </span>
+                <h3 className="mt-4 text-lg font-semibold">The event loop</h3>
+                <p className="mt-3 text-sm leading-7 text-[#E1DEE9]">
+                    Understand complex concepts with simple explanations, examples and code snippets tailored to your interview.
                 </p>
-                <pre className="mt-4 overflow-hidden rounded-lg bg-slate-800 p-3 text-xs text-slate-300">{`fs.readFile(path, (err, data) => {
-  // runs later, off the
-  // critical path
+                <pre className="mt-5 overflow-hidden rounded-xl bg-[#363541] p-4 text-xs leading-6 text-[#D7CDEB]">{`fs.readFile(path, (err, data) => {
+  // callback runs later
 });`}</pre>
+                <div className="mt-5 flex items-center gap-2 text-xs text-[#D0C5E8]">
+                    <Sparkles className="h-4 w-4" /> Powered by AI
+                </div>
             </div>
         </div>
     </div>
@@ -75,97 +97,144 @@ const LandingPage = () => {
     useDocumentTitle();
     const { user } = useContext(UserContext);
     const navigate = useNavigate();
-    const [authModal, setAuthModal] = useState(null); // 'login' | 'signup' | null
+    const [authModal, setAuthModal] = useState(null);
 
-    const handleCTA = () => (user ? navigate('/dashboard') : setAuthModal('signup'));
+    const handleCTA = () => (
+        user ? navigate('/dashboard') : setAuthModal('signup')
+    );
 
     return (
         <>
-            <div className="min-h-screen bg-white">
-                {/* Header */}
-                <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
-                    <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+            <div className="relative isolate min-h-screen overflow-hidden bg-transparent text-[#454451]">
+           {/* Full-page moving gradient background */}
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+            <div className="gradient-orb gradient-orb-one absolute left-[5%] top-[5%]" />
+            <div className="gradient-orb gradient-orb-two absolute right-[5%] top-[35%]" />
+    <div className="gradient-orb gradient-orb-three absolute bottom-[5%] left-[35%]" />
+</div>
+
+
+                {/* Navigation */}
+                <header className="sticky top-0 z-40 border-b border-[#EAE7F0] bg-white/50 backdrop-blur-xl">
+                    <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
                         <Logo />
-                        <nav className="hidden items-center gap-8 text-sm font-medium text-slate-600 md:flex">
-                            <a href="#features" className="hover:text-slate-900">Features</a>
-                            <a href="#how-it-works" className="hover:text-slate-900">How it works</a>
+
+                        <nav className="hidden items-center gap-10 text-sm font-medium text-[#777383] md:flex">
+                            <a href="#features" className="transition hover:text-[#8B7DAE]">Features</a>
+                            <a href="#how-it-works" className="transition hover:text-[#8B7DAE]">How it works</a>
                         </nav>
+
                         {user ? (
                             <div className="flex items-center gap-3">
-                                <Link to="/dashboard" className="btn-primary hidden sm:inline-flex">Dashboard</Link>
+                                <Link to="/dashboard" className="rounded-full bg-[#454451] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#625D70]">
+                                    Dashboard
+                                </Link>
                                 <ProfileInfoCard />
                             </div>
                         ) : (
-                            <div className="flex items-center gap-2">
-                                <button onClick={() => setAuthModal('login')} className="btn-ghost">Log in</button>
-                                <button onClick={() => setAuthModal('signup')} className="btn-primary">Get started</button>
+                            <div className="flex items-center gap-3">
+                                <button onClick={() => setAuthModal('login')} className="px-3 py-2 text-sm font-medium text-[#625E6D] transition hover:text-[#9585B5]">
+                                    Log in
+                                </button>
+                                <button onClick={() => setAuthModal('signup')} className="rounded-full bg-[#A69BBC] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#A69BBC]/20 transition hover:bg-[#8F83A9]">
+                                    Get started
+                                </button>
                             </div>
                         )}
                     </div>
                 </header>
 
-                <main>
+                <main className="relative z-10">
                     {/* Hero */}
-                    <section className="relative overflow-hidden">
-                        <div className="absolute inset-x-0 top-0 -z-10 h-[520px] bg-gradient-to-b from-brand-50 to-white" aria-hidden="true" />
+                    <section className="relative bg-transparent">
+                        <div className="pointer-events-none absolute -right-32 top-0 h-96 w-96 rounded-full bg-[#DCD5EA]/60 blur-3xl" />
+                        <div className="pointer-events-none absolute -left-32 bottom-0 h-80 w-80 rounded-full bg-white/80 blur-3xl" />
+
                         <motion.div
                             initial="hidden"
                             animate="visible"
-                            variants={{ visible: { transition: { staggerChildren: 0.08 } } }}
-                            className="mx-auto max-w-4xl px-4 pb-16 pt-20 text-center sm:px-6 sm:pt-24"
+                            variants={{ visible: { transition: { staggerChildren: 0.12 } } }}
+                            className="relative mx-auto max-w-5xl px-5 pb-12 pt-24 text-center sm:px-8 sm:pt-32"
                         >
-                            <motion.span variants={fadeUp} className="badge bg-white px-3 py-1 text-brand-700 shadow-sm ring-1 ring-brand-100">
-                                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> AI-powered interview preparation
+                            <motion.span variants={fadeUp} className="inline-flex items-center gap-2 rounded-full border border-[#DDD6E9] bg-white/80 px-5 py-2 text-xs font-semibold tracking-wide text-[#81749E]">
+                                <Sparkles className="h-4 w-4" />
+                                YOUR AI-POWERED INTERVIEW PARTNER
                             </motion.span>
-                            <motion.h1 variants={fadeUp} className="mt-6 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-6xl">
-                                Walk into your next interview <span className="text-brand-600">prepared</span>
+
+                            <motion.h1 variants={fadeUp} className="mx-auto mt-8 max-w-4xl text-5xl font-semibold leading-[1.1] tracking-tight text-[#454451] sm:text-7xl">
+                                Your next big opportunity starts with
+                                <span className="block font-normal italic text-[#988BB5]">being prepared.</span>
                             </motion.h1>
-                            <motion.p variants={fadeUp} className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-600">
-                                Questions tailored to your role, MCQ mock tests and spoken mock interviews, with AI feedback that tells you exactly what to improve.
+
+                            <motion.p variants={fadeUp} className="mx-auto mt-7 max-w-2xl text-base leading-8 text-[#777383] sm:text-lg">
+                                Practice smarter, build confidence and walk into every interview knowing you're ready. Your personal AI interview preparation space.
                             </motion.p>
-                            <motion.div variants={fadeUp} className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                                <button onClick={handleCTA} className="btn-primary px-6 py-3 text-base">
-                                    {user ? 'Go to dashboard' : 'Start practising'} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+
+                            <motion.div variants={fadeUp} className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">
+                                <button onClick={handleCTA} className="group inline-flex items-center gap-3 rounded-full bg-[#454451] px-8 py-4 text-sm font-semibold text-white shadow-xl shadow-[#454451]/20 transition hover:-translate-y-1 hover:bg-[#625D70]">
+                                    Start practising
+                                    <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
                                 </button>
-                                <a href="#how-it-works" className="btn-secondary px-6 py-3 text-base">See how it works</a>
+                                <a href="#how-it-works" className="rounded-full border border-[#D5CFE1] bg-white/70 px-8 py-4 text-sm font-semibold text-[#625D70] transition hover:bg-white">
+                                    Discover how it works
+                                </a>
                             </motion.div>
-                            <motion.ul variants={fadeUp} className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-slate-500">
-                                {['Tailored to your role', 'Instant AI feedback', 'Works in your browser'].map((t) => (
-                                    <li key={t} className="flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden="true" />{t}</li>
+
+                            <motion.div variants={fadeUp} className="mt-8 flex flex-wrap justify-center gap-x-7 gap-y-3 text-xs font-medium text-[#827C8F]">
+                                {['Personalised questions', 'Instant AI feedback', 'Practice anywhere'].map((t) => (
+                                    <span key={t} className="flex items-center gap-2">
+                                        <CheckCircle2 className="h-4 w-4 text-[#9B8DBA]" /> {t}
+                                    </span>
                                 ))}
-                            </motion.ul>
+                            </motion.div>
                         </motion.div>
 
                         <motion.div
-                            initial={{ opacity: 0, y: 24 }}
+                            initial={{ opacity: 0, y: 30 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.5, delay: 0.3 }}
-                            className="px-4 pb-24 sm:px-6"
+                            transition={{ duration: 0.7, delay: 0.35 }}
+                            className="relative px-5 pb-24 sm:px-8"
                         >
                             <ProductPreview />
                         </motion.div>
                     </section>
 
                     {/* Features */}
-                    <section id="features" className="scroll-mt-16 border-t border-slate-100 bg-slate-50 py-24">
-                        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-                            <div className="mx-auto max-w-2xl text-center">
-                                <p className="text-sm font-semibold text-brand-600">Everything in one place</p>
-                                <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Three ways to practise, one goal</h2>
-                                <p className="mt-4 text-slate-600">Read, test and speak: the three skills every interview checks.</p>
+                    <section id="features" className="scroll-mt-20 bg-[#454451] py-24 text-white sm:py-28">
+                        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+                            <div className="mb-16 grid gap-6 md:grid-cols-2 md:items-end">
+                                <div>
+                                    <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#C8BFDC]">
+                                        Everything you need
+                                    </p>
+                                    <h2 className="mt-5 max-w-lg text-4xl font-semibold leading-tight sm:text-5xl">
+                                        Optimising talent.
+                                        <span className="block font-normal italic text-[#C5B8DE]">Maximising growth.</span>
+                                    </h2>
+                                </div>
+                                <p className="max-w-md text-sm leading-7 text-[#D0CDD8] md:justify-self-end">
+                                    A smarter way to prepare for your future. Explore tools designed to help you learn, practise and perform at your best.
+                                </p>
                             </div>
-                            {/* Always visible: content must never depend on a scroll-triggered animation firing. */}
-                            <div className="mt-14 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                                {APP_FEATURES.map((feature) => {
+
+                            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                {APP_FEATURES.map((feature, index) => {
                                     const Icon = FEATURE_ICONS[feature.id] || BookOpenCheck;
                                     return (
-                                        <div key={feature.id} className="card p-6 transition-shadow hover:shadow-md">
-                                            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
-                                                <Icon className="h-5 w-5" aria-hidden="true" />
+                                        <motion.div
+                                            key={feature.id}
+                                            initial={{ opacity: 0, y: 18 }}
+                                            whileInView={{ opacity: 1, y: 0 }}
+                                            viewport={{ once: true }}
+                                            transition={{ delay: index * 0.07 }}
+                                            className="group rounded-2xl border border-white/10 bg-[#F4F2F8] p-7 text-[#454451] transition duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-black/20"
+                                        >
+                                            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#E6E0F0] text-[#84759F] transition group-hover:bg-[#DAD1EA]">
+                                                <Icon className="h-5 w-5" />
                                             </span>
-                                            <h3 className="mt-5 text-base font-semibold text-slate-900">{feature.title}</h3>
-                                            <p className="mt-2 text-sm leading-relaxed text-slate-600">{feature.description}</p>
-                                        </div>
+                                            <h3 className="mt-6 text-lg font-semibold">{feature.title}</h3>
+                                            <p className="mt-3 text-sm leading-7 text-[#777383]">{feature.description}</p>
+                                        </motion.div>
                                     );
                                 })}
                             </div>
@@ -173,45 +242,76 @@ const LandingPage = () => {
                     </section>
 
                     {/* How it works */}
-                    <section id="how-it-works" className="scroll-mt-16 py-24">
-                        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-                            <div className="mx-auto max-w-2xl text-center">
-                                <p className="text-sm font-semibold text-brand-600">How it works</p>
-                                <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">From zero to interview-ready in three steps</h2>
+                    <section id="how-it-works" className="scroll-mt-20 bg-transparent py-24 sm:py-28">
+                        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+                            <div className="grid gap-12 md:grid-cols-2 md:items-center">
+                                <div>
+                                    <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#9386AE]">
+                                        A simple journey
+                                    </p>
+                                    <h2 className="mt-5 text-4xl font-semibold leading-tight text-[#454451] sm:text-5xl">
+                                        From practice
+                                        <span className="block font-normal italic text-[#9C90B7]">to confidence.</span>
+                                    </h2>
+                                    <p className="mt-6 max-w-md text-sm leading-8 text-[#777383]">
+                                        Your interview journey doesn't have to feel overwhelming. Take it one step at a time with guidance at every stage.
+                                    </p>
+                                </div>
+
+                                <ol className="space-y-5">
+                                    {STEPS.map((step, i) => (
+                                        <li key={step.title} className="flex gap-5 rounded-2xl border border-[#E5E0ED] bg-white p-6 shadow-sm transition hover:shadow-md">
+                                            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#EAE5F2] text-lg font-semibold text-[#887BA5]">
+                                                0{i + 1}
+                                            </span>
+                                            <div>
+                                                <h3 className="font-semibold text-[#454451]">{step.title}</h3>
+                                                <p className="mt-2 text-sm leading-7 text-[#858091]">{step.text}</p>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ol>
                             </div>
-                            <ol className="mt-14 grid grid-cols-1 gap-8 md:grid-cols-3">
-                                {STEPS.map((step, i) => (
-                                    <li key={step.title} className="relative">
-                                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white">{i + 1}</span>
-                                        <h3 className="mt-5 text-base font-semibold text-slate-900">{step.title}</h3>
-                                        <p className="mt-2 text-sm leading-relaxed text-slate-600">{step.text}</p>
-                                    </li>
-                                ))}
-                            </ol>
                         </div>
                     </section>
 
-                    {/* CTA */}
-                    <section className="px-4 pb-24 sm:px-6">
-                        <div className="mx-auto max-w-5xl rounded-3xl bg-slate-900 px-6 py-16 text-center sm:px-12">
-                            <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">Ready for your next interview?</h2>
-                            <p className="mx-auto mt-4 max-w-xl text-slate-300">Create your first practice session in under a minute.</p>
-                            <button onClick={handleCTA} className="mt-8 inline-flex items-center gap-2 rounded-lg bg-white px-6 py-3 text-base font-semibold text-slate-900 transition-colors hover:bg-slate-100">
-                                {user ? 'Go to dashboard' : 'Get started'} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    {/* Final CTA */}
+                   <section className="bg-transparent px-5 py-24 sm:px-8">
+                        <div className="mx-auto max-w-6xl rounded-3xl bg-[#454451] px-7 py-16 text-center text-white sm:px-16 sm:py-20">
+                            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#C8BFDC]">
+                                Your future is waiting
+                            </p>
+                            <h2 className="mx-auto mt-5 max-w-2xl text-4xl font-semibold leading-tight sm:text-5xl">
+                                Make your next interview your best one yet.
+                            </h2>
+                            <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-[#D0CDD8]">
+                                Take the first step towards becoming the candidate you want to be.
+                            </p>
+                            <button onClick={handleCTA} className="mt-9 inline-flex items-center gap-3 rounded-full bg-[#C9C0DB] px-8 py-4 text-sm font-semibold text-[#454451] transition hover:-translate-y-1 hover:bg-white">
+                                {user ? 'Go to dashboard' : 'Get started'}
+                                <ArrowRight className="h-4 w-4" />
                             </button>
                         </div>
                     </section>
                 </main>
 
-                <footer className="border-t border-slate-200">
-                    <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6 lg:px-8">
+                {/* Footer */}
+                <footer className="relative z-10 border-t border-[#EAE7F0] bg-white/70">
+                    <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 py-8 sm:flex-row sm:px-8">
                         <Logo />
-                        <p className="text-sm text-slate-500">© {new Date().getFullYear()} ProPrep AI. All rights reserved.</p>
+                        <p className="text-xs text-[#918C9D]">
+                            © {new Date().getFullYear()} ProPrep AI. All rights reserved.
+                        </p>
                     </div>
                 </footer>
             </div>
 
-            <Modal isOpen={authModal !== null} onClose={() => setAuthModal(null)} hideHeader title={authModal === 'signup' ? 'Create account' : 'Log in'}>
+            <Modal
+                isOpen={authModal !== null}
+                onClose={() => setAuthModal(null)}
+                hideHeader
+                title={authModal === 'signup' ? 'Create account' : 'Log in'}
+            >
                 {authModal === 'login' && <Login setCurrentPage={setAuthModal} />}
                 {authModal === 'signup' && <Signup setCurrentPage={setAuthModal} />}
             </Modal>

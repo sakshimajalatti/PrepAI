@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -135,55 +136,61 @@ const ResumePrep = () => {
         <BackLink />
 
         {/* Page Header */}
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        <div className="mb-2 flex flex-col gap-2">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#82779F]">
+            Career preparation workspace
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-[#454451] sm:text-3xl">
             Resume & Skill Gap Prep
           </h1>
-          <p className="text-sm text-slate-500">
-            Upload your resume, match it against your target role with AI, close skill gaps, and practice personalized interview questions.
+          <p className="max-w-3xl text-sm leading-6 text-[#777482]">
+            Upload your resume, match it against your target role with AI,
+            close skill gaps, and practice personalized interview questions.
           </p>
         </div>
 
         {/* Step Navigation */}
-        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((step, idx) => {
             const Icon = step.icon
             const isActive = activeStep === step.id
             const isDone = completionMap[step.id]
+
             return (
               <button
                 key={step.id}
                 type="button"
                 onClick={() => goToStep(step.id)}
                 aria-current={isActive ? 'step' : undefined}
-                className={`card flex items-center gap-3 p-3.5 text-left transition-all cursor-pointer ${
+                className={`flex cursor-pointer items-center gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                   isActive
-                    ? 'border-brand-400 bg-brand-50/40 ring-1 ring-brand-200'
-                    : 'hover:border-slate-300'
+                    ? 'border-[#B9ADD6] bg-[#F8F6FC] ring-2 ring-[#E5DFF0]'
+                    : 'border-[#E5E0EF] hover:border-[#C9BEDF]'
                 }`}
               >
                 <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
                     isActive
-                      ? 'bg-brand-600 text-white'
+                      ? 'bg-[#62577F] text-white'
                       : isDone
-                        ? 'bg-emerald-50 text-emerald-600'
-                        : 'bg-slate-100 text-slate-500'
+                        ? 'bg-[#E8F5ED] text-[#39845B]'
+                        : 'bg-[#F1EDF7] text-[#82779F]'
                   }`}
                 >
                   {isDone && !isActive ? (
-                    <CheckCircle2 className="h-4.5 w-4.5" aria-hidden="true" />
+                    <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
                   ) : (
-                    <Icon className="h-4.5 w-4.5" aria-hidden="true" />
+                    <Icon className="h-5 w-5" aria-hidden="true" />
                   )}
                 </span>
+
                 <div className="min-w-0">
-                  <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                  <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#A09BAA]">
                     Step {idx + 1}
                   </span>
                   <span
-                    className={`block truncate text-xs font-semibold sm:text-sm ${
-                      isActive ? 'text-brand-800' : 'text-slate-800'
+                    className={`block truncate text-sm font-semibold ${
+                      isActive ? 'text-[#62577F]' : 'text-[#454451]'
                     }`}
                   >
                     {step.label}
@@ -195,13 +202,17 @@ const ResumePrep = () => {
         </div>
 
         {/* Active Step Content */}
-        <div className="mt-6">
+        <div className="mt-7">
           {loading ? (
             <PageLoader label="Loading resume workspace..." />
           ) : loadError ? (
-            <div className="card flex flex-col items-center justify-center px-6 py-12 text-center">
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E5E0EF] bg-white px-6 py-12 text-center shadow-sm">
               <p className="text-sm font-medium text-rose-700">{loadError}</p>
-              <button type="button" className="btn-secondary mt-4" onClick={fetchMyResume}>
+              <button
+                type="button"
+                className="mt-4 rounded-xl border border-[#DCD5EA] bg-white px-5 py-2.5 text-sm font-semibold text-[#62577F] transition hover:bg-[#F1EDF7]"
+                onClick={fetchMyResume}
+              >
                 Retry
               </button>
             </div>

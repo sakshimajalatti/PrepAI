@@ -105,3 +105,62 @@
         scroll-behavior: auto !important;
     }
 }
+
+/* Moving gradient background */
+.gradient-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.85;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.gradient-orb-one {
+  width: 500px;
+  height: 500px;
+  background: #C9BDE3;
+  animation: floatOne 16s ease-in-out infinite alternate;
+}
+
+.gradient-orb-two {
+  width: 450px;
+  height: 450px;
+  background: #D0C9E3;
+  animation: floatTwo 20s ease-in-out infinite alternate;
+}
+
+.gradient-orb-three {
+  width: 480px;
+  height: 480px;
+  background: #B9ADD6;
+  animation: floatThree 18s ease-in-out infinite alternate;
+}
+
+@keyframes floatOne {
+  0% {
+    transform: translate(0, 0);
+  }
+  100% {
+    transform: translate(120px, 100px);
+  }
+}
+
+@keyframes floatTwo {
+  0% {
+    transform: translate(0, 0);
+  }
+  100% {
+    transform: translate(-120px, 100px);
+  }
+}
+
+@keyframes floatThree {
+  0% {
+    transform: translate(0, 0);
+  }
+  100% {
+    transform: translate(100px, -120px);
+  }
+}
+

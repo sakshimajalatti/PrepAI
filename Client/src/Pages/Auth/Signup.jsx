@@ -1,3 +1,4 @@
+
 import React, { useContext, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { validateEmail } from '../../utils/helper';
@@ -49,14 +50,19 @@ const Signup = ({ setCurrentPage }) => {
     };
 
     return (
-        <div className="w-full p-8">
+        <div className="w-full p-8 bg-white rounded-2xl">
             <div className="mb-6">
-                <h3 className="text-2xl font-bold tracking-tight text-slate-900">Create your account</h3>
-                <p className="mt-1 text-sm text-slate-500">Start practising for your next interview in minutes.</p>
+                <h3 className="text-2xl font-bold tracking-tight text-[#454451]">
+                    Create your account
+                </h3>
+                <p className="mt-1 text-sm text-[#777482]">
+                    Start practising for your next interview in minutes.
+                </p>
             </div>
 
             <form onSubmit={handleSignUp} className="space-y-5" noValidate>
                 <ProfilePhotoSelector image={profilePic} setImage={setProfilePic} />
+
                 <Input
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
@@ -65,6 +71,7 @@ const Signup = ({ setCurrentPage }) => {
                     type="text"
                     autoComplete="name"
                 />
+
                 <Input
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -73,6 +80,7 @@ const Signup = ({ setCurrentPage }) => {
                     type="email"
                     autoComplete="email"
                 />
+
                 <Input
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -88,13 +96,21 @@ const Signup = ({ setCurrentPage }) => {
                     </p>
                 )}
 
-                <button type="submit" disabled={isLoading} className="btn-primary w-full py-3">
+                <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full rounded-xl bg-[#454451] py-3 font-semibold text-white transition-all duration-200 hover:bg-[#625D75] disabled:opacity-60"
+                >
                     {isLoading ? <><Spinner /> Creating account...</> : 'Create account'}
                 </button>
 
-                <p className="pt-2 text-center text-sm text-slate-600">
+                <p className="pt-2 text-center text-sm text-[#777482]">
                     Already have an account?{" "}
-                    <button type="button" className="font-semibold text-brand-600 hover:underline" onClick={() => setCurrentPage("login")}>
+                    <button
+                        type="button"
+                        className="font-semibold text-[#82779F] hover:text-[#454451] hover:underline"
+                        onClick={() => setCurrentPage("login")}
+                    >
                         Log in
                     </button>
                 </p>

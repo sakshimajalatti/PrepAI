@@ -1,3 +1,4 @@
+
 import React, { useContext, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { validateEmail } from '../../utils/helper';
@@ -35,7 +36,6 @@ const Login = ({ setCurrentPage }) => {
             if (token) {
                 localStorage.setItem("token", token);
                 updateUser(response.data);
-                // Back to the page that required login (ProtectedRoute saved it), else the dashboard.
                 navigate(location.state?.from || "/dashboard", { replace: true });
             }
         } catch (error) {
@@ -46,10 +46,14 @@ const Login = ({ setCurrentPage }) => {
     };
 
     return (
-        <div className="w-full p-8">
+        <div className="w-full p-8 bg-white rounded-2xl">
             <div className="mb-8">
-                <h3 className="text-2xl font-bold tracking-tight text-slate-900">Welcome back</h3>
-                <p className="mt-1 text-sm text-slate-500">Log in to continue your interview preparation.</p>
+                <h3 className="text-2xl font-bold tracking-tight text-[#454451]">
+                    Welcome back
+                </h3>
+                <p className="mt-1 text-sm text-[#777482]">
+                    Log in to continue your interview preparation.
+                </p>
             </div>
 
             <form onSubmit={handleLogin} className="space-y-5" noValidate>
@@ -61,6 +65,7 @@ const Login = ({ setCurrentPage }) => {
                     type="email"
                     autoComplete="email"
                 />
+
                 <Input
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -76,13 +81,21 @@ const Login = ({ setCurrentPage }) => {
                     </p>
                 )}
 
-                <button type="submit" disabled={isLoading} className="btn-primary w-full py-3">
+                <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full rounded-xl bg-[#454451] py-3 font-semibold text-white transition-all duration-200 hover:bg-[#625D75] disabled:opacity-60"
+                >
                     {isLoading ? <><Spinner /> Logging in...</> : 'Log in'}
                 </button>
 
-                <p className="pt-2 text-center text-sm text-slate-600">
+                <p className="pt-2 text-center text-sm text-[#777482]">
                     Don't have an account?{" "}
-                    <button type="button" className="font-semibold text-brand-600 hover:underline" onClick={() => setCurrentPage("signup")}>
+                    <button
+                        type="button"
+                        className="font-semibold text-[#82779F] hover:text-[#454451] hover:underline"
+                        onClick={() => setCurrentPage("signup")}
+                    >
                         Sign up
                     </button>
                 </p>
