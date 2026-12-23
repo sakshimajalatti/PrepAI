@@ -34,6 +34,7 @@ class FrameLandmarks:
     face: Optional[List[LandmarkPoint]] = None
     hands: List[List[LandmarkPoint]] = field(default_factory=list)
     facial_transformation_matrix: Optional[List[List[float]]] = None  # 4x4 matrix when available
+    people_count: int = 0
 
 
 @dataclass

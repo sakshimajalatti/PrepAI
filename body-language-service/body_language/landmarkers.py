@@ -54,7 +54,7 @@ class MediaPipeLandmarkerBundle:
                 options = mp_vision.PoseLandmarkerOptions(
                     base_options=mp_python.BaseOptions(model_asset_buffer=pose_path.read_bytes()),
                     running_mode=mp_vision.RunningMode.VIDEO,
-                    num_poses=1,
+                    num_poses=2,
                     min_pose_detection_confidence=self.config.min_pose_detection_confidence,
                     min_pose_presence_confidence=self.config.min_pose_presence_confidence,
                     min_tracking_confidence=self.config.min_pose_tracking_confidence,
@@ -73,7 +73,7 @@ class MediaPipeLandmarkerBundle:
                 options = mp_vision.FaceLandmarkerOptions(
                     base_options=mp_python.BaseOptions(model_asset_buffer=face_path.read_bytes()),
                     running_mode=mp_vision.RunningMode.VIDEO,
-                    num_faces=1,
+                    num_faces=4,
                     min_face_detection_confidence=self.config.min_face_detection_confidence,
                     min_face_presence_confidence=self.config.min_face_presence_confidence,
                     min_tracking_confidence=self.config.min_face_tracking_confidence,
@@ -130,9 +130,13 @@ class MediaPipeLandmarkerBundle:
         rgb = cv2.cvtColor(bgr_frame, cv2.COLOR_BGR2RGB)
         mp_image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb)
 
+        pose_count = 0
+        face_count = 0
+
         if self._pose is not None:
             pose_res = self._pose.detect_for_video(mp_image, ts_ms)
             if pose_res.pose_landmarks:
+                pose_count = len(pose_res.pose_landmarks)
                 result.pose = [
                     LandmarkPoint(
                         x=float(lm.x),
@@ -147,6 +151,7 @@ class MediaPipeLandmarkerBundle:
         if self._face is not None:
             face_res = self._face.detect_for_video(mp_image, ts_ms)
             if face_res.face_landmarks:
+                face_count = len(face_res.face_landmarks)
                 result.face = [
                     LandmarkPoint(
                         x=float(lm.x),
@@ -185,6 +190,7 @@ class MediaPipeLandmarkerBundle:
                     )
                 result.hands = hands
 
+        result.people_count = max(pose_count, face_count)
         return result
 
     def close(self) -> None:

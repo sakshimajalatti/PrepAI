@@ -32,12 +32,12 @@ class AnalysisConfig:
     hand_model_path: Path | None = None
 
     # ---- MediaPipe confidence thresholds ----
-    min_pose_detection_confidence: float = 0.5
-    min_pose_presence_confidence: float = 0.5
-    min_pose_tracking_confidence: float = 0.5
-    min_face_detection_confidence: float = 0.5
-    min_face_presence_confidence: float = 0.5
-    min_face_tracking_confidence: float = 0.5
+    min_pose_detection_confidence: float = 0.45
+    min_pose_presence_confidence: float = 0.45
+    min_pose_tracking_confidence: float = 0.45
+    min_face_detection_confidence: float = 0.35
+    min_face_presence_confidence: float = 0.35
+    min_face_tracking_confidence: float = 0.4
     min_hand_detection_confidence: float = 0.5
     min_hand_presence_confidence: float = 0.5
     min_hand_tracking_confidence: float = 0.5
@@ -49,10 +49,10 @@ class AnalysisConfig:
     frame_edge_margin: float = 0.02  # landmarks outside [0.02, 0.98] treated as clipped
 
     # ---- Signal smoothing (EMA alpha: higher = faster response, lower = smoother) ----
-    angle_ema_alpha: float = 0.35
-    scale_ema_alpha: float = 0.25
-    velocity_ema_alpha: float = 0.40
-    gaze_ema_alpha: float = 0.35
+    angle_ema_alpha: float = 0.60
+    scale_ema_alpha: float = 0.50
+    velocity_ema_alpha: float = 0.55
+    gaze_ema_alpha: float = 0.55
 
     # ---- Head tilt & positioning ----
     head_tilt_roll_deg: float = 12.0  # lateral ear/eye tilt
@@ -92,22 +92,23 @@ class AnalysisConfig:
     gaze_offset_limit: float = 0.28  # normalized iris offset from eye center (0 = center)
 
     # ---- Auto-calibration ----
-    auto_calibrate_frames: int = 20  # valid neutral frames collected on startup
+    auto_calibrate_frames: int = 5  # valid neutral frames collected on startup
 
     # ---- Per-behavior temporal smoothing / hysteresis ----
     behaviors: Dict[str, BehaviorThresholds] = field(
         default_factory=lambda: {
-            "head_tilt": BehaviorThresholds(min_active_sec=0.8, grace_period_sec=0.35),
-            "head_off_center": BehaviorThresholds(min_active_sec=1.0, grace_period_sec=0.4),
-            "shoulder_misalignment": BehaviorThresholds(min_active_sec=1.0, grace_period_sec=0.4),
-            "slouching": BehaviorThresholds(min_active_sec=1.2, grace_period_sec=0.5),
-            "leaning_forward": BehaviorThresholds(min_active_sec=0.9, grace_period_sec=0.4),
-            "leaning_backward": BehaviorThresholds(min_active_sec=0.9, grace_period_sec=0.4),
-            "excessive_hand_movement": BehaviorThresholds(min_active_sec=0.8, grace_period_sec=0.35),
-            "hand_near_face": BehaviorThresholds(min_active_sec=0.5, grace_period_sec=0.3),
-            "face_touching": BehaviorThresholds(min_active_sec=0.45, grace_period_sec=0.35),
-            "hair_touching": BehaviorThresholds(min_active_sec=0.45, grace_period_sec=0.35),
-            "low_camera_engagement": BehaviorThresholds(min_active_sec=1.2, grace_period_sec=0.45),
+            "head_tilt": BehaviorThresholds(min_active_sec=0.35, grace_period_sec=0.35),
+            "head_off_center": BehaviorThresholds(min_active_sec=0.4, grace_period_sec=0.4),
+            "shoulder_misalignment": BehaviorThresholds(min_active_sec=0.4, grace_period_sec=0.4),
+            "slouching": BehaviorThresholds(min_active_sec=0.4, grace_period_sec=0.45),
+            "leaning_forward": BehaviorThresholds(min_active_sec=0.4, grace_period_sec=0.4),
+            "leaning_backward": BehaviorThresholds(min_active_sec=0.4, grace_period_sec=0.4),
+            "excessive_hand_movement": BehaviorThresholds(min_active_sec=0.4, grace_period_sec=0.35),
+            "hand_near_face": BehaviorThresholds(min_active_sec=0.25, grace_period_sec=0.3),
+            "face_touching": BehaviorThresholds(min_active_sec=0.25, grace_period_sec=0.35),
+            "hair_touching": BehaviorThresholds(min_active_sec=0.25, grace_period_sec=0.35),
+            "low_camera_engagement": BehaviorThresholds(min_active_sec=0.5, grace_period_sec=0.45),
+            "multiple_people": BehaviorThresholds(min_active_sec=0.0, grace_period_sec=0.6),
         }
     )
 

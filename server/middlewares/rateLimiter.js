@@ -92,7 +92,7 @@ const createRateLimiters = () => {
         bodyLanguage: createLimiter({
             name: "bodyLanguage",
             windowMs: 60 * 1000,
-            limit: 120,
+            limit: 240,
             keyGenerator: (req) => `user:${req.user.id}`,
             message: "Body language frame rate exceeded. Slowing down briefly.",
         }),

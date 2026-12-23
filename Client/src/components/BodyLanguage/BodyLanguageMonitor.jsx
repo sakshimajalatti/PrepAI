@@ -3,7 +3,7 @@ import { Activity, AlertTriangle, Camera, CameraOff, Eye, RefreshCw } from 'luci
 import axiosInstance from '../../utils/axiosInstance';
 import { API_PATHS } from '../../utils/apiPath';
 
-const FRAME_INTERVAL_MS = 1000;
+const FRAME_INTERVAL_MS = 400;
 
 const FRAMING_STYLES = {
     optimal: 'bg-emerald-50 text-emerald-700',
@@ -96,7 +96,7 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
         inFlightRef.current = true;
         try {
             const canvas = canvasRef.current;
-            const targetW = 480;
+            const targetW = 360;
             const targetH = Math.round((video.videoHeight / video.videoWidth) * targetW);
             canvas.width = targetW;
             canvas.height = targetH;
@@ -320,19 +320,37 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
 
                         <div className="rounded-lg bg-slate-50 p-3">
                             <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Posture</p>
-                            <p className="mt-1 text-sm font-semibold text-slate-900">
+                            <p className={`mt-1 text-sm font-semibold ${
+                                latestAnalysis?.calibrated &&
+                                (latestAnalysis?.metrics?.slouching?.detected ||
+                                    latestAnalysis?.metrics?.shoulder_alignment?.detected ||
+                                    latestAnalysis?.metrics?.leaning?.detected ||
+                                    latestAnalysis?.metrics?.head_tilt?.detected)
+                                    ? 'text-amber-700'
+                                    : latestAnalysis?.calibrated
+                                      ? 'text-emerald-700'
+                                      : 'text-slate-900'
+                            }`}>
                                 {latestAnalysis?.calibrated
-                                    ? latestAnalysis?.metrics?.slouching?.label === 'slouching'
+                                    ? latestAnalysis?.metrics?.slouching?.detected
                                         ? 'Slouching'
-                                        : 'Upright'
+                                        : latestAnalysis?.metrics?.leaning?.label === 'leaning_forward'
+                                          ? 'Leaning forward'
+                                          : latestAnalysis?.metrics?.leaning?.label === 'leaning_backward'
+                                            ? 'Leaning back'
+                                            : latestAnalysis?.metrics?.shoulder_alignment?.detected
+                                              ? 'Uneven shoulders'
+                                              : latestAnalysis?.metrics?.head_tilt?.detected
+                                                ? 'Head tilted'
+                                                : 'Upright (Good)'
                                     : `Calibrating ${Math.round((latestAnalysis?.calibration_progress || 0) * 100)}%`}
                             </p>
                         </div>
 
                         <div className="col-span-2 rounded-lg bg-slate-50 p-3 sm:col-span-1">
-                            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{t('bodyLanguage.framing')}</p>
+                            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Framing</p>
                             <p className="mt-1 text-xs font-medium leading-snug text-slate-700">
-                                {framing?.guidance ? tr(framing.guidance) : t('bodyLanguage.alignHint')}
+                                {framing?.guidance || 'Align head to waist'}
                             </p>
                         </div>
                     </div>
@@ -351,9 +369,8 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
                         </div>
                     ) : framing?.status === 'no_person' ? (
                         <p className="text-xs text-amber-700">
-                            {framing?.guidance
-                                ? tr(framing.guidance)
-                                : 'No upper body detected. Face the camera with good lighting and keep your face uncovered.'}
+                            {framing?.guidance ||
+                                'No upper body detected. Face the camera with good lighting and keep your face uncovered.'}
                         </p>
                     ) : (
                         <p className="text-xs text-emerald-700">

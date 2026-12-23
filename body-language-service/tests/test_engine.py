@@ -314,6 +314,17 @@ class TestBodyLanguageEngine(unittest.TestCase):
         self.assertTrue(away.behaviors["low_camera_engagement"].active)
         self.assertLess(away.camera_engagement_score, 60.0)
 
+    def test_multiple_people_detection_alert(self):
+        engine, ts = self._new_calibrated_engine()
+        for _ in range(10):
+            ts += 0.1
+            frame = make_frame(ts, pose=make_pose(), face=make_face())
+            frame.people_count = 2
+            res = engine.process_landmarks(frame)
+
+        self.assertTrue(res.behaviors["multiple_people"].active)
+        self.assertIn("Multiple people detected in camera frame", res.active_alerts)
+
 
 if __name__ == "__main__":
     unittest.main()

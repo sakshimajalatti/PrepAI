@@ -33,6 +33,7 @@ from .types import (
     FrameAnalysis,
     FrameLandmarks,
     FramingStatus,
+    MetricResult,
     MetricStatus,
     SessionSummary,
 )
@@ -50,6 +51,7 @@ _ALERT_LABELS = {
     "face_touching": "Face touching detected",
     "hair_touching": "Hair touching detected",
     "low_camera_engagement": "Low camera engagement — look toward camera",
+    "multiple_people": "Multiple people detected in camera frame",
 }
 
 
@@ -134,12 +136,21 @@ class BodyLanguageEngine:
         engagement_metrics = self.engagement_analyzer.analyze(
             landmarks, self.head_analyzer.last_angles_deg, self.baseline
         )
+        people_count = landmarks.people_count or (1 if (landmarks.pose or landmarks.face) else 0)
+        multiple_people_metric = MetricResult(
+            status=MetricStatus.DETECTED,
+            detected=(people_count >= 2),
+            value=float(people_count),
+            label="multiple_people" if people_count >= 2 else "single_person",
+            details={"people_count": people_count},
+        )
 
         metrics = {
             **head_metrics,
             **posture_metrics,
             **hand_metrics,
             **engagement_metrics,
+            "multiple_people": multiple_people_metric,
         }
 
         # Update temporal hysteresis tracker for every behavior
@@ -174,6 +185,7 @@ class BodyLanguageEngine:
         track("face_touching", "face_touching")
         track("hair_touching", "hair_touching")
         track("low_camera_engagement", "camera_engagement")
+        track("multiple_people", "multiple_people")
 
         # Track engagement average over valid frames only
         eng = metrics.get("camera_engagement")
