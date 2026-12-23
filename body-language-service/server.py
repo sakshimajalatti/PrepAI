@@ -20,6 +20,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, W
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from body_language.config import DEFAULT_MODELS_DIR
 from body_language.session_manager import SessionManager
 
 app = FastAPI(
@@ -72,11 +73,17 @@ def _decode_base64_image(b64_str: str) -> np.ndarray:
 
 @app.get("/health")
 def health():
+    models_present = {
+        "pose": (DEFAULT_MODELS_DIR / "pose_landmarker_lite.task").is_file(),
+        "face": (DEFAULT_MODELS_DIR / "face_landmarker.task").is_file(),
+        "hand": (DEFAULT_MODELS_DIR / "hand_landmarker.task").is_file(),
+    }
     return {
         "status": "ok",
         "service": "prepai-body-language-service",
         "phase": 1,
         "active_sessions": manager.active_count(),
+        "models_present": models_present,
     }
 
 

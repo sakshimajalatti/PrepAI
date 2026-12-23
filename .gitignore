@@ -34,3 +34,6 @@ Project-docs/
 # ---------- Local-only study notes ----------
 # Project docs and interview notes stay on this machine, not on GitHub.
 docs/
+
+__pycache__/
+*.py[cod]

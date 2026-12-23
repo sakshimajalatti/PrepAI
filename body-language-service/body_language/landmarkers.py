@@ -48,11 +48,11 @@ class MediaPipeLandmarkerBundle:
 
         self._mp = mp
 
-        pose_path = self.config.resolve_pose_model()
-        if Path(pose_path).is_file():
+        pose_path = Path(self.config.resolve_pose_model())
+        if pose_path.is_file():
             try:
                 options = mp_vision.PoseLandmarkerOptions(
-                    base_options=mp_python.BaseOptions(model_asset_path=str(pose_path)),
+                    base_options=mp_python.BaseOptions(model_asset_buffer=pose_path.read_bytes()),
                     running_mode=mp_vision.RunningMode.VIDEO,
                     num_poses=1,
                     min_pose_detection_confidence=self.config.min_pose_detection_confidence,
@@ -67,11 +67,11 @@ class MediaPipeLandmarkerBundle:
         else:
             logger.warning("Pose model not found at %s (run download_models.py)", pose_path)
 
-        face_path = self.config.resolve_face_model()
-        if Path(face_path).is_file():
+        face_path = Path(self.config.resolve_face_model())
+        if face_path.is_file():
             try:
                 options = mp_vision.FaceLandmarkerOptions(
-                    base_options=mp_python.BaseOptions(model_asset_path=str(face_path)),
+                    base_options=mp_python.BaseOptions(model_asset_buffer=face_path.read_bytes()),
                     running_mode=mp_vision.RunningMode.VIDEO,
                     num_faces=1,
                     min_face_detection_confidence=self.config.min_face_detection_confidence,
@@ -87,11 +87,11 @@ class MediaPipeLandmarkerBundle:
         else:
             logger.warning("Face model not found at %s (run download_models.py)", face_path)
 
-        hand_path = self.config.resolve_hand_model()
-        if Path(hand_path).is_file():
+        hand_path = Path(self.config.resolve_hand_model())
+        if hand_path.is_file():
             try:
                 options = mp_vision.HandLandmarkerOptions(
-                    base_options=mp_python.BaseOptions(model_asset_path=str(hand_path)),
+                    base_options=mp_python.BaseOptions(model_asset_buffer=hand_path.read_bytes()),
                     running_mode=mp_vision.RunningMode.VIDEO,
                     num_hands=self.config.max_num_hands,
                     min_hand_detection_confidence=self.config.min_hand_detection_confidence,

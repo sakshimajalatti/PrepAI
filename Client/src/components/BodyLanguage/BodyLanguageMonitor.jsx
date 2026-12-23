@@ -1,9 +1,7 @@
-import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Activity, AlertTriangle, Camera, CameraOff, Eye, RefreshCw } from 'lucide-react';
 import axiosInstance from '../../utils/axiosInstance';
 import { API_PATHS } from '../../utils/apiPath';
-import { useTranslation } from '../../i18n/useTranslation';
-import { useDynamicTranslation } from '../../i18n/useDynamicTranslation';
 
 const FRAME_INTERVAL_MS = 1000;
 
@@ -24,7 +22,6 @@ const FRAMING_STYLES = {
  * it degrades gracefully while letting the voice interview continue normally.
  */
 const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', onStatusChange }, ref) => {
-    const { t } = useTranslation();
     const [serviceAvailable, setServiceAvailable] = useState(null); // null = checking, true/false
     const [isActive, setIsActive] = useState(false);
     const [isStarting, setIsStarting] = useState(false);
@@ -128,7 +125,7 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
             // Avoid spamming error state on a single transient frame drop
             if (err?.response?.status === 503 || err?.response?.status === 404) {
                 if (mountedRef.current) {
-                    setErrorMsg(t('bodyLanguage.wentOffline'));
+                    setErrorMsg('Body language service went offline. Voice interview continues normally.');
                 }
                 releaseStreamAndTimer();
                 if (mountedRef.current) {
@@ -140,7 +137,7 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
         } finally {
             inFlightRef.current = false;
         }
-    }, [releaseStreamAndTimer, onStatusChange, t]);
+    }, [releaseStreamAndTimer, onStatusChange]);
 
     const startMonitoring = async () => {
         if (isStarting || isActive) return;
@@ -153,8 +150,14 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
                 workflow_context: workflowContext,
             });
             const sid = sessionRes.data?.session_id;
-            if (!sid) throw new Error(t('bodyLanguage.initError'));
+            if (!sid) throw new Error('Could not initialize body language session.');
             sessionIdRef.current = sid;
+            const loadedModels = sessionRes.data?.loaded_models;
+            if (loadedModels && typeof loadedModels === 'object' && !Object.values(loadedModels).some(Boolean)) {
+                throw new Error(
+                    'MediaPipe model files are missing on this machine. Run "python download_models.py" inside PrepAI/body-language-service and restart the server.'
+                );
+            }
             setServiceAvailable(true);
 
             // 2. Request video-only webcam stream (keeps mic free for Sarvam STT)
@@ -166,7 +169,7 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
 
             if (videoRef.current) {
                 videoRef.current.srcObject = stream;
-                await videoRef.current.play().catch(() => {});
+                await videoRef.current.play().catch(() => { });
             }
 
             startTsRef.current = performance.now();
@@ -181,10 +184,12 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
             if (mountedRef.current) {
                 const msg =
                     err?.response?.status === 503
-                        ? t('bodyLanguage.offlineNotice')
-                        : err?.name === 'NotAllowedError'
-                          ? t('bodyLanguage.cameraDenied')
-                          : err?.response?.data?.message || err?.message || t('bodyLanguage.startError');
+                        ? 'Body language analysis service is offline. You can still complete the voice interview.'
+                        : err?.response?.status === 504
+                            ? 'Body language models are still warming up. Please click "Enable camera" again in a moment.'
+                            : err?.name === 'NotAllowedError'
+                                ? 'Camera permission denied. Allow camera access to enable posture feedback.'
+                                : err?.response?.data?.message || err?.message || 'Unable to start camera monitoring.';
                 setErrorMsg(msg);
                 setIsActive(false);
                 if (err?.response?.status === 503) setServiceAvailable(false);
@@ -221,7 +226,7 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
             if (sessionIdRef.current) {
                 const sid = sessionIdRef.current;
                 sessionIdRef.current = null;
-                axiosInstance.delete(API_PATHS.BODY_LANGUAGE.CLOSE(sid)).catch(() => {});
+                axiosInstance.delete(API_PATHS.BODY_LANGUAGE.CLOSE(sid)).catch(() => { });
             }
         };
     }, [releaseStreamAndTimer]);
@@ -229,16 +234,7 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
     const framing = latestAnalysis?.framing;
     const framingClass = FRAMING_STYLES[framing?.status] || 'bg-slate-100 text-slate-600';
     const engagementScore = latestAnalysis?.camera_engagement_score;
-    const alerts = useMemo(() => latestAnalysis?.active_alerts || [], [latestAnalysis?.active_alerts]);
-
-    const monitorTexts = useMemo(() => {
-        const list = [];
-        if (framing?.guidance) list.push(framing.guidance);
-        if (alerts.length > 0) list.push(...alerts);
-        return list;
-    }, [framing?.guidance, alerts]);
-
-    const { tr } = useDynamicTranslation(monitorTexts);
+    const alerts = latestAnalysis?.active_alerts || [];
 
     return (
         <div className="card p-5">
@@ -248,9 +244,9 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
                         <Activity className="h-4.5 w-4.5" aria-hidden="true" />
                     </span>
                     <div>
-                        <p className="text-sm font-semibold text-slate-900">{t('bodyLanguage.title')}</p>
+                        <p className="text-sm font-semibold text-slate-900">Body language & posture monitor</p>
                         <p className="text-xs text-slate-500">
-                            {t('bodyLanguage.subtitle')}
+                            Optional · Tracks head tilt, posture, hand movement & camera engagement (head to waist)
                         </p>
                     </div>
                 </div>
@@ -261,14 +257,14 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
                             type="button"
                             onClick={handleRecalibrate}
                             className="btn-ghost px-2.5 py-1.5 text-xs"
-                            title={t('bodyLanguage.recalibrateTitle')}
+                            title="Recalibrate neutral upright posture"
                         >
-                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> {t('bodyLanguage.recalibrate')}
+                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Recalibrate
                         </button>
                     )}
                     {isActive ? (
                         <button type="button" onClick={stopMonitoring} className="btn-secondary px-3 py-1.5 text-xs">
-                            <CameraOff className="h-3.5 w-3.5" aria-hidden="true" /> {t('bodyLanguage.turnOff')}
+                            <CameraOff className="h-3.5 w-3.5" aria-hidden="true" /> Turn off camera
                         </button>
                     ) : (
                         <button
@@ -278,7 +274,7 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
                             className="btn-secondary px-3 py-1.5 text-xs"
                         >
                             <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-                            {isStarting ? t('bodyLanguage.starting') : t('bodyLanguage.enableCamera')}
+                            {isStarting ? 'Starting...' : 'Enable camera'}
                         </button>
                     )}
                 </div>
@@ -286,7 +282,7 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
 
             {serviceAvailable === false && !errorMsg && (
                 <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                    {t('bodyLanguage.offlineNotice')}
+                    MediaPipe body-language service is currently offline. Your voice interview (Groq + Sarvam STT) works normally without it.
                 </p>
             )}
 
@@ -315,7 +311,7 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                         <div className="rounded-lg bg-slate-50 p-3">
                             <p className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                                <Eye className="h-3 w-3" aria-hidden="true" /> {t('bodyLanguage.engagement')}
+                                <Eye className="h-3 w-3" aria-hidden="true" /> Engagement
                             </p>
                             <p className="mt-1 text-lg font-bold text-slate-900">
                                 {typeof engagementScore === 'number' ? `${Math.round(engagementScore)}%` : '–'}
@@ -323,19 +319,19 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
                         </div>
 
                         <div className="rounded-lg bg-slate-50 p-3">
-                            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{t('bodyLanguage.posture')}</p>
+                            <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Posture</p>
                             <p className="mt-1 text-sm font-semibold text-slate-900">
                                 {latestAnalysis?.calibrated
                                     ? latestAnalysis?.metrics?.slouching?.label === 'slouching'
-                                        ? t('bodyLanguage.slouching')
-                                        : t('bodyLanguage.upright')
-                                    : t('bodyLanguage.calibrating', { pct: Math.round((latestAnalysis?.calibration_progress || 0) * 100) })}
+                                        ? 'Slouching'
+                                        : 'Upright'
+                                    : `Calibrating ${Math.round((latestAnalysis?.calibration_progress || 0) * 100)}%`}
                             </p>
                         </div>
 
                         <div className="col-span-2 rounded-lg bg-slate-50 p-3 sm:col-span-1">
                             <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{t('bodyLanguage.framing')}</p>
-                            <p className="mt-1 truncate text-xs font-medium text-slate-700" title={framing?.guidance ? tr(framing.guidance) : undefined}>
+                            <p className="mt-1 text-xs font-medium leading-snug text-slate-700">
                                 {framing?.guidance ? tr(framing.guidance) : t('bodyLanguage.alignHint')}
                             </p>
                         </div>
@@ -349,15 +345,21 @@ const BodyLanguageMonitor = forwardRef(({ workflowContext = 'mock_interview', on
                                     className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800"
                                 >
                                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                    {tr(alert)}
+                                    {alert}
                                 </span>
                             ))}
                         </div>
+                    ) : framing?.status === 'no_person' ? (
+                        <p className="text-xs text-amber-700">
+                            {framing?.guidance
+                                ? tr(framing.guidance)
+                                : 'No upper body detected. Face the camera with good lighting and keep your face uncovered.'}
+                        </p>
                     ) : (
                         <p className="text-xs text-emerald-700">
                             {latestAnalysis
-                                ? t('bodyLanguage.noAlerts')
-                                : t('bodyLanguage.analyzingFirst')}
+                                ? 'No posture or distraction alerts right now — keep it up.'
+                                : 'Analyzing first frames... hold an upright posture briefly to calibrate.'}
                         </p>
                     )}
                 </div>
